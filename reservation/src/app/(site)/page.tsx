@@ -3,6 +3,9 @@ import Link from "next/link";
 import { getCategories, getPrestations } from "@/lib/data/prestations";
 import { grouperParCategorie } from "@/lib/catalogue";
 
+// Section "Nos prestations" (7 cards en dur) masquée pour l'instant : passer à true pour la réafficher.
+const AFFICHER_NOS_PRESTATIONS = false;
+
 export default async function Home() {
   const [categories, toutes] = await Promise.all([getCategories(), getPrestations()]);
   // Ordre de la praticienne : catégories, puis soins dans chaque catégorie.
@@ -127,6 +130,7 @@ export default async function Home() {
       </section>
 
       {/* ================= NOS PRESTATIONS ================= */}
+      {AFFICHER_NOS_PRESTATIONS && (
       <section className="bg-ivory px-5 pb-[34px] md:px-12 md:pb-[70px]">
         <div className="text-center md:text-left">
           <div className="text-[9.5px] font-bold tracking-[0.24em] text-brownred uppercase md:text-[10px] md:tracking-[0.26em]">
@@ -180,6 +184,7 @@ export default async function Home() {
           ))}
         </div>
       </section>
+      )}
 
       {/* ================= CONFIANCE ================= */}
       <section className="bg-ivory px-5 py-[34px] md:px-12 md:py-0 md:pb-[70px]">
