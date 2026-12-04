@@ -7,7 +7,7 @@ import { expect, test } from "@playwright/test";
 test.describe.serial("espace praticienne", () => {
   test("connexion, qualification d'une réservation, ajout d'une prestation", async ({ page }) => {
     await page.goto("/admin");
-    await page.getByPlaceholder("praticienne@stigey.fr").fill("praticienne@stigey.fr");
+    await page.getByLabel("Email").fill("praticienne@stigey.fr");
     await page.getByPlaceholder("••••••••").fill("stigey-dev-2026");
     await page.getByRole("button", { name: "Se connecter" }).click();
 
@@ -52,7 +52,7 @@ test.describe.serial("espace praticienne", () => {
     page,
   }) => {
     await page.goto("/admin");
-    await page.getByPlaceholder("praticienne@stigey.fr").fill("praticienne@stigey.fr");
+    await page.getByLabel("Email").fill("praticienne@stigey.fr");
     await page.getByPlaceholder("••••••••").fill("stigey-dev-2026");
     await page.getByRole("button", { name: "Se connecter" }).click();
     await expect(page).toHaveURL(/\/admin\/aujourdhui/);

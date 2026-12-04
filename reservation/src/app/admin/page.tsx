@@ -54,7 +54,7 @@ export default function ConnexionPage() {
                   setEmail(e.target.value);
                   setErreur("");
                 }}
-                placeholder="praticienne@stigey.fr"
+                placeholder="contact@stigey.com"
                 className="w-full rounded-[10px] border border-coffee/[.18] bg-white px-3.5 py-3.5 text-sm text-coffee"
               />
             </label>

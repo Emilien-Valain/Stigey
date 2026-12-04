@@ -15,7 +15,7 @@ export function adresseExpedition(): string {
 }
 
 export function praticienneEmail(): string {
-  return process.env.PRATICIENNE_EMAIL ?? "praticienne@stigey.fr";
+  return process.env.PRATICIENNE_EMAIL ?? "contact@stigey.com";
 }
 
 export function praticienneNom(): string {
