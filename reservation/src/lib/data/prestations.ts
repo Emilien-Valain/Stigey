@@ -1,4 +1,4 @@
-import { createClient } from "@/lib/supabase/server";
+import { createPublicClient } from "@/lib/supabase/public";
 import { dureeLabel, prixLabel } from "@/lib/format";
 import { resumeTarifs } from "@/lib/catalogue";
 
@@ -101,7 +101,7 @@ function toPrestation(row: Row): Prestation {
 }
 
 export async function getPrestations(): Promise<Prestation[]> {
-  const supabase = await createClient();
+  const supabase = createPublicClient();
   const { data, error } = await supabase
     .from("prestations")
     .select(COLONNES)
@@ -115,7 +115,7 @@ export async function getPrestations(): Promise<Prestation[]> {
 }
 
 export async function getPrestation(id: string): Promise<Prestation | undefined> {
-  const supabase = await createClient();
+  const supabase = createPublicClient();
   const { data, error } = await supabase
     .from("prestations")
     .select(COLONNES)
@@ -132,7 +132,7 @@ export async function getPrestation(id: string): Promise<Prestation | undefined>
 // Ordre de la praticienne : l'ordre des catégories, puis celui des soins dans
 // chaque catégorie. Tous les lecteurs (site, tunnel, admin) le respectent.
 export async function getCategories(): Promise<Categorie[]> {
-  const supabase = await createClient();
+  const supabase = createPublicClient();
   const { data, error } = await supabase
     .from("categories_prestations")
     .select("id, nom")

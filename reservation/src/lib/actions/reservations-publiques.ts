@@ -1,6 +1,6 @@
 "use server";
 
-import { createClient } from "@/lib/supabase/server";
+import { createPublicClient } from "@/lib/supabase/public";
 import { calculerCreneaux, type Slot } from "@/lib/creneaux";
 import { emailValide } from "@/lib/validation";
 import { envoyerConfirmation, envoyerNotificationPraticienne } from "@/lib/notify/reservation-emails";
@@ -18,7 +18,7 @@ export async function getCreneauxDisponibles(
   jour: string,
   varianteId?: string,
 ): Promise<Slot[]> {
-  const supabase = await createClient();
+  const supabase = createPublicClient();
 
   const [dureeMinutes, { data: reglages }, { data: dispo }, { data: indispos }, { data: reservations }] =
     await Promise.all([
@@ -63,7 +63,7 @@ export async function getCreneauxDisponibles(
 }
 
 export async function getJoursOuverts(): Promise<number[]> {
-  const supabase = await createClient();
+  const supabase = createPublicClient();
   const { data } = await supabase
     .from("disponibilites_recurrentes")
     .select("jour_semaine")
@@ -99,7 +99,7 @@ export async function creerReservation(input: ReservationInput): Promise<Reserva
     return { ok: false, conflit: false, erreur: "Email invalide." };
   }
 
-  const supabase = await createClient();
+  const supabase = createPublicClient();
   const rpcArgs = {
     p_prestation_id: input.prestationId,
     p_praticienne_id: PRATICIENNE_ID,
