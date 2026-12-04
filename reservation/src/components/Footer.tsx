@@ -24,9 +24,9 @@ export default function Footer() {
             Contact
           </div>
           <p className="mt-3 text-[13.5px] leading-[1.9] text-[#f3d4cf]">
-            Angers
+            20 rue de la Préfecture, 49100 Angers
             <br />
-            07 71 14 09 45
+            06 65 13 95 69
           </p>
           <a
             href="https://www.instagram.com/stigey1/"

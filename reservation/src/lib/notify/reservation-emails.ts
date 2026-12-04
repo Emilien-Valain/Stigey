@@ -3,7 +3,7 @@ import { jourCourtLabel } from "@/lib/calendrier";
 import { heureLabel } from "@/lib/format";
 import { getResendClient, adresseExpedition, praticienneEmail, praticienneNom } from "./resend";
 
-const LIEU = "Angers";
+const LIEU = "20 rue de la Préfecture, 49100 Angers";
 
 // Charte graphique (voir src/app/globals.css) — dupliquée ici car les emails
 // ne peuvent pas consommer les tokens Tailwind du site.
@@ -242,7 +242,7 @@ export async function envoyerRappel(r: ReservationPourEmail) {
       <p>Petit rappel : votre rendez-vous <strong>${r.prestationNom}</strong> approche.</p>
       ${creneauBox(creneauLabel(r.jour, r.heureDebut), LIEU)}
       <p>Un empêchement ? Vous pouvez encore annuler ou reporter gratuitement jusqu'à 24 h avant le
-      rendez-vous — écrivez-moi ou appelez au 07 71 14 09 45.</p>
+      rendez-vous — écrivez-moi ou appelez au 06 65 13 95 69.</p>
       <p>À très vite,<br>${praticienneNom()}</p>
     `),
   });

@@ -207,8 +207,8 @@ export default function ReservationFlow({
               <p className="mt-3 max-w-[560px] rounded-2xl bg-cottonrose/30 px-4 py-3 text-[13.5px] leading-[1.6] text-coffee md:mt-4 md:text-[14.5px]">
                 <span className="font-bold">Vous avez une carte cadeau ?</span> Appelez-moi
                 directement au{" "}
-                <a href="tel:+33771140945" className="font-bold whitespace-nowrap underline">
-                  07 71 14 09 45
+                <a href="tel:+33665139569" className="font-bold whitespace-nowrap underline">
+                  06 65 13 95 69
                 </a>{" "}
                 pour réserver votre soin offert.
               </p>
@@ -466,7 +466,7 @@ export default function ReservationFlow({
                     type="tel"
                     value={tel}
                     onChange={(e) => setTel(e.target.value)}
-                    placeholder="07 71 14 09 45"
+                    placeholder="06 12 34 56 78"
                     className="mt-1.5 w-full rounded-2xl border-[1.5px] border-coffee/[.14] bg-white px-3.5 py-3.5 font-sans text-[15px] text-coffee transition-colors duration-200 focus:border-brownred/50 focus:outline-none md:mt-2"
                   />
                 </label>
@@ -541,7 +541,7 @@ export default function ReservationFlow({
                   {jourDate ? jourLabel(jourDate) : ""} à {heure}
                 </div>
                 <div className="mt-1.5 text-[12.5px] leading-[1.6] text-clay">
-                  Angers — adresse précise communiquée à la confirmation.
+                  20 rue de la Préfecture, 49100 Angers
                 </div>
               </div>
 
@@ -643,7 +643,7 @@ function SummaryCard({
           Lieu
         </div>
         <div className="mt-1.5 text-[13px] leading-[1.5] text-clay md:mt-2 md:text-sm md:leading-[1.6]">
-          Angers
+          20 rue de la Préfecture, 49100 Angers
         </div>
       </div>
       <div className="mt-4 md:mt-6">{children}</div>

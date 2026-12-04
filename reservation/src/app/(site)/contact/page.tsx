@@ -1,4 +1,3 @@
-import Image from "next/image";
 import Link from "next/link";
 import type { Metadata } from "next";
 
@@ -50,17 +49,26 @@ export default function ContactPage() {
           </div>
         </div>
         <div className="relative mt-6 h-[150px] overflow-hidden rounded-[22px] md:mt-0 md:h-[420px] md:rounded-[30px]">
-          <Image
-            src="/images/pierre-texture.jpg"
-            alt="Plan d'accès"
-            fill
-            sizes="(min-width: 768px) 45vw, 90vw"
-            className="object-cover"
-            priority
+          {/* Carte OSM désaturée et réchauffée pour coller à la palette ; le marqueur est
+              dessiné par-dessus (la bbox est centrée sur l'adresse). */}
+          <iframe
+            src="https://www.openstreetmap.org/export/embed.html?bbox=-0.5592%2C47.4638%2C-0.5512%2C47.4680&layer=mapnik"
+            title="Plan d'accès — 20 rue de la Préfecture, 49100 Angers"
+            loading="lazy"
+            className="absolute inset-0 h-full w-full border-0 [filter:grayscale(1)_sepia(0.3)_contrast(0.85)_brightness(1.06)]"
           />
-          <span className="absolute bottom-3.5 left-3.5 rounded-full bg-coffee/75 px-[11px] py-[7px] font-sans text-[10px] font-bold tracking-[0.14em] text-ivory uppercase md:bottom-[22px] md:left-[22px] md:px-4 md:py-2.5 md:text-[10px] md:tracking-[0.16em]">
-            Plan d&apos;accès · Angers
-          </span>
+          <span
+            aria-hidden
+            className="pointer-events-none absolute top-1/2 left-1/2 size-4 -translate-x-1/2 -translate-y-1/2 rounded-full bg-brownred ring-4 ring-ivory shadow-[0_0_0_10px_rgba(241,191,193,0.55)]"
+          />
+          <a
+            href="https://www.google.com/maps/dir/?api=1&destination=20+rue+de+la+Pr%C3%A9fecture+49100+Angers"
+            target="_blank"
+            rel="noreferrer"
+            className="absolute top-3.5 left-3.5 rounded-full bg-coffee/75 px-[11px] py-[7px] font-sans text-[10px] font-bold tracking-[0.14em] text-ivory no-underline uppercase transition-colors duration-200 hover:bg-coffee md:top-[22px] md:left-[22px] md:px-4 md:py-2.5 md:text-[10px] md:tracking-[0.16em]"
+          >
+            Itinéraire →
+          </a>
         </div>
       </section>
 
@@ -71,17 +79,17 @@ export default function ContactPage() {
               Adresse
             </div>
             <p className="mt-2 font-serif text-xl leading-[1.35] md:mt-3 md:text-[26px]">
-              Angers
+              20 rue de la Préfecture
             </p>
             <p className="mt-2 text-[12.5px] leading-[1.6] text-clay md:mt-3 md:text-[13.5px] md:leading-[1.7]">
-              Adresse précise communiquée à la confirmation du rendez-vous.
+              49100 Angers
             </p>
           </div>
           <div className="rounded-[22px] bg-white p-5 md:rounded-[26px] md:p-8">
             <div className="text-[10px] font-bold tracking-[0.18em] text-brownred uppercase">
               Téléphone
             </div>
-            <p className="mt-2 font-serif text-xl md:mt-3 md:text-[26px]">07 71 14 09 45</p>
+            <p className="mt-2 font-serif text-xl md:mt-3 md:text-[26px]">06 65 13 95 69</p>
             <p className="mt-2 text-[12.5px] text-clay md:hidden">
               Uniquement sur rendez-vous.
             </p>

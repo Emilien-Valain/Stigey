@@ -24,7 +24,7 @@ export default function MentionsLegalesPage() {
           </section>
           <section>
             <h2 className="font-serif text-xl text-coffee">Contact</h2>
-            <p className="mt-1">Angers — 07 71 14 09 45.</p>
+            <p className="mt-1">20 rue de la Préfecture, 49100 Angers — 06 65 13 95 69.</p>
           </section>
         </div>
       </div>
