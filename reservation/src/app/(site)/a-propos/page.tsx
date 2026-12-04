@@ -28,7 +28,7 @@ export default function AProposPage() {
         </div>
         <div className="relative mx-auto mt-6 h-[300px] w-full max-w-[380px] overflow-hidden rounded-t-[180px] rounded-b-[26px] md:mt-0 md:h-[500px] md:max-w-[380px] md:rounded-t-[260px] md:rounded-b-[30px]">
           <Image
-            src="/images/portrait-praticienne.jpg"
+            src="/images/portrait-praticienne-salon.jpg"
             alt="La praticienne Stigey"
             fill
             sizes="(min-width: 768px) 380px, 90vw"
@@ -158,9 +158,9 @@ export default function AProposPage() {
       <section className="bg-ivory px-5 pb-9 md:px-12 md:pb-20">
         <div className="grid grid-cols-2 gap-2.5 md:grid-cols-4 md:gap-4">
           {[
-            ["/images/cocon-bougies.jpg", "Le lieu, ambiance tamisée"],
-            ["/images/lumiere-fenetre.jpg", "Lumière de fin de journée"],
-            ["/images/fleur-sable.jpg", "Détail végétal"],
+            ["/images/salon-piece-jour.jpg", "Le salon en journée"],
+            ["/images/salon-tableau-bougies.jpg", "Ambiance tamisée, bougies"],
+            ["/images/salon-cabine-neon.jpg", "La cabine de head spa"],
             ["/images/produits-jaune.jpg", "Les soins Stigey"],
           ].map(([src, alt]) => (
             <div key={src} className="relative h-[130px] overflow-hidden rounded-[18px] md:h-[230px] md:rounded-[22px]">
@@ -169,7 +169,7 @@ export default function AProposPage() {
           ))}
         </div>
         <p className="mt-3 text-center text-[11px] tracking-[0.04em] text-taupe md:mt-4 md:text-xs md:tracking-[0.06em]">
-          Le lieu, à Angers — quatre places de stationnement à proximité.
+          Le lieu, à Angers — à 3 min à pied de la gare.
         </p>
       </section>
     </main>

@@ -191,8 +191,8 @@ export default async function Home() {
         <div className="md:grid md:grid-cols-[380px_1fr] md:items-center md:gap-[50px]">
           <div className="relative hidden h-[400px] overflow-hidden rounded-[30px] md:block">
             <Image
-              src="/images/soin-serum-cuir-chevelu.jpg"
-              alt="Application ciblée d'un soin"
+              src="/images/salon-massage-rose.jpg"
+              alt="Massage du cuir chevelu au salon"
               fill
               sizes="380px"
               className="object-cover"
@@ -294,22 +294,22 @@ export default async function Home() {
         <div className="md:grid md:grid-cols-[1fr_380px] md:items-center md:gap-[50px]">
           <div className="relative h-[230px] overflow-hidden rounded-[30px] md:hidden">
             <Image
-              src="/images/portrait-praticienne.jpg"
+              src="/images/portrait-praticienne-salon.jpg"
               alt="La praticienne Stigey"
               fill
               sizes="100vw"
-              className="object-cover object-[50%_18%]"
+              className="object-cover object-[50%_22%]"
             />
           </div>
           <div className="hidden md:order-2 md:grid md:grid-cols-2 md:grid-rows-2 md:gap-3.5">
             {[
               {
-                src: "/images/portrait-praticienne.jpg",
+                src: "/images/portrait-praticienne-salon.jpg",
                 alt: "La praticienne Stigey",
-                position: "object-[50%_18%]",
+                position: "object-[50%_22%]",
               },
               { src: "/images/main-cauris.jpg", alt: "Un cauris tenu dans la main", position: "" },
-              { src: "/images/cocon-bougies.jpg", alt: "Le lieu", position: "" },
+              { src: "/images/salon-piece-jour.jpg", alt: "Le salon, à Angers", position: "" },
               { src: "/images/plage-rivage.jpg", alt: "Texture de rivage", position: "" },
             ].map((img) => (
               <div key={img.src} className="relative h-[180px] overflow-hidden rounded-[22px]">
