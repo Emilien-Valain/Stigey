@@ -8,6 +8,8 @@ export default defineConfig({
   use: {
     baseURL: "http://localhost:3000",
     trace: "on-first-retry",
+    // Sandbox Chromium : désactivé par défaut dans Playwright.
+    launchOptions: { chromiumSandbox: true },
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: {
