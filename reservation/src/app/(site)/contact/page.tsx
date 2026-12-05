@@ -7,9 +7,10 @@ export const metadata: Metadata = {
 };
 
 const HORAIRES = [
+  { jours: "Lundi", heures: "14 h — 21 h" },
   { jours: "Mardi — vendredi", heures: "10 h — 19 h" },
-  { jours: "Samedi", heures: "9 h — 17 h" },
-  { jours: "Dimanche — lundi", heures: "Fermé" },
+  { jours: "Samedi", heures: "10 h — 15 h" },
+  { jours: "Dimanche", heures: "Fermé" },
 ];
 
 export default function ContactPage() {
