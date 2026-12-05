@@ -1,9 +1,10 @@
 import Image from "next/image";
+import Link from "next/link";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
   title: "À propos — Stigey",
-  description: "Le parcours de la praticienne, sa formation aux soins du cuir chevelu et sa spécialité cheveux texturés, et l'histoire du nom Stigey.",
+  description: "La mission de la praticienne, le Head Spa, sa formation aux soins du cuir chevelu et sa spécialité cheveux texturés, et l'histoire du nom Stigey.",
 };
 
 export default function AProposPage() {
@@ -17,13 +18,14 @@ export default function AProposPage() {
           <h1 className="mt-3 font-serif text-[40px] leading-[1.06] font-normal text-ivory md:mt-[18px] md:text-[70px] md:leading-none">
             Le soin comme un <span className="text-cottonrose italic">savoir</span>.
           </h1>
-          <p className="mx-auto mt-4 max-w-[420px] font-serif text-[20px] leading-[1.4] text-[#e0c9bb] md:mx-0 md:mt-7 md:max-w-[520px] md:text-[23px] md:leading-[1.45]">
-            « J&apos;ai voulu créer un lieu où l&apos;on prend le temps de regarder un cuir
-            chevelu avant de le traiter, un cheveu avant de le transformer.
+          <p className="mx-auto mt-4 max-w-[440px] font-serif text-[18px] leading-[1.45] text-[#e0c9bb] md:mx-0 md:mt-7 md:max-w-[560px] md:text-[21px] md:leading-[1.5]">
+            Ma mission est de vous accompagner vers une relation plus sereine avec vos cheveux, en
+            prenant soin de votre cuir chevelu et de la santé de votre fibre capillaire.
           </p>
-          <p className="mx-auto mt-3 max-w-[420px] font-serif text-[20px] leading-[1.4] text-[#e0c9bb] md:mx-0 md:mt-4 md:max-w-[520px] md:text-[23px] md:leading-[1.45]">
-            Un lieu où l&apos;on apprend à comprendre ses cheveux, à mieux en prendre soin et à
-            transmettre les savoirs qui permettent de les préserver. »
+          <p className="mx-auto mt-3 max-w-[440px] text-[14px] leading-[1.7] text-sand md:mx-0 md:mt-4 md:max-w-[560px] md:text-base md:leading-[1.75]">
+            À travers des soins personnalisés, le Head Spa et mon expertise des cheveux, je vous
+            aide à mieux comprendre leurs besoins et à adopter une routine adaptée. Chaque
+            rendez-vous est un moment d&apos;écoute, de douceur et de détente, sans jugement.
           </p>
         </div>
         <div className="relative mx-auto mt-6 h-[300px] w-full max-w-[380px] overflow-hidden rounded-t-[180px] rounded-b-[26px] md:mt-0 md:h-[500px] md:max-w-[380px] md:rounded-t-[260px] md:rounded-b-[30px]">
@@ -89,6 +91,42 @@ export default function AProposPage() {
               <p className="mt-1.5 text-[13px] leading-[1.6] text-clay">{item.texte}</p>
             </div>
           ))}
+        </div>
+      </section>
+
+      <section className="bg-ivory px-5 pb-8 md:px-12 md:pb-[70px]">
+        <div className="overflow-hidden rounded-[30px] bg-coffee text-ivory md:grid md:grid-cols-[1fr_380px] md:rounded-[40px]">
+          <div className="relative h-[210px] md:order-2 md:h-full md:min-h-[340px]">
+            <Image
+              src="/images/salon-massage-rose.jpg"
+              alt="Massage du cuir chevelu pendant un Head Spa"
+              fill
+              sizes="(min-width: 768px) 380px, 100vw"
+              className="object-cover"
+            />
+          </div>
+          <div className="p-[22px] md:order-1 md:p-[52px]">
+            <div className="text-[9.5px] font-bold tracking-[0.22em] text-cottonrose uppercase md:text-[10px] md:tracking-[0.24em]">
+              Qu&apos;est-ce qu&apos;un Head Spa ?
+            </div>
+            <h2 className="mt-2.5 font-serif text-[27px] leading-[1.1] font-normal text-ivory md:mt-4 md:text-[44px] md:leading-[1.08]">
+              Head Spa <span className="text-cottonrose italic">Expérience</span>
+            </h2>
+            <div className="mt-2.5 space-y-3 text-[13.5px] leading-[1.7] text-[#e0c9bb] md:mt-[18px] md:space-y-4 md:text-[15px] md:leading-[1.8]">
+              <p>Une parenthèse de soin et de détente où chaque détail est pensé pour vous.</p>
+              <p>
+                Soins du cuir chevelu personnalisés, massages enveloppants et douceur de
+                l&apos;eau : choisissez votre expérience Head Spa, du soin essentiel au rituel
+                beauté complet avec coiffage.
+              </p>
+            </div>
+            <Link
+              href="/prestations"
+              className="mt-5 inline-block rounded-full bg-cottonrose px-7 py-3.5 font-sans text-[11px] font-bold tracking-[0.14em] text-coffee uppercase transition-all duration-200 hover:brightness-105 active:scale-[0.97] md:mt-7"
+            >
+              Découvrir les soins
+            </Link>
+          </div>
         </div>
       </section>
 
