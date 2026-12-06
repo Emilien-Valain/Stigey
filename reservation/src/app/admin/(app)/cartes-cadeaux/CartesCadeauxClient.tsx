@@ -9,6 +9,7 @@ import {
   prolongerCarte,
   renvoyerEmailCarte,
   vendreCarteAuSalon,
+  type StatutEmail,
 } from "@/lib/actions/cartes-cadeaux-admin";
 import type { EtatCarte, OrigineCarte } from "@/lib/carte-cadeau/types";
 import { jourCourtLabel } from "@/lib/calendrier";
@@ -28,7 +29,19 @@ export type CarteItem = {
   venduLe: string;
   origine: OrigineCarte;
   etat: EtatCarte;
+  envoyeeLe: string; // « 6 décembre 2026 à 14:32 », "" si jamais partie par email
 };
+
+// La carte a une adresse mais n'est jamais partie : à renvoyer.
+function emailEnAttente(c: CarteItem): boolean {
+  return Boolean(c.acheteurEmail) && !c.envoyeeLe && c.etat !== "remboursee";
+}
+
+function statutEmail(c: CarteItem): string {
+  if (!c.acheteurEmail) return "Pas d'email : carte remise imprimée";
+  if (c.envoyeeLe) return `Envoyée le ${c.envoyeeLe}`;
+  return "Pas encore envoyée";
+}
 
 export type SoinOffrable = {
   id: string;
@@ -188,6 +201,9 @@ export default function CartesCadeauxClient({
                   <div className="mt-1 text-[11.5px] text-taupe">
                     Acheteur : {c.acheteur} · jusqu&apos;au {c.finValidite}
                   </div>
+                  {emailEnAttente(c) && (
+                    <div className="mt-1 text-[11.5px] font-bold text-brownred">Email non envoyé</div>
+                  )}
                 </button>
               </li>
             ))}
@@ -215,7 +231,12 @@ export default function CartesCadeauxClient({
                   <div className="mt-0.5 text-[11.5px] text-taupe">{c.prix}</div>
                 </div>
                 <div className="text-sm font-bold">{c.beneficiaire}</div>
-                <div className="text-[13px] text-clay">{c.acheteur}</div>
+                <div className="text-[13px] text-clay">
+                  {c.acheteur}
+                  {emailEnAttente(c) && (
+                    <div className="mt-0.5 text-[11.5px] font-bold text-brownred">Email non envoyé</div>
+                  )}
+                </div>
                 <div className="text-[13px]">{c.finValidite}</div>
                 <div>
                   <PuceEtat etat={c.etat} />
@@ -242,7 +263,17 @@ export default function CartesCadeauxClient({
   );
 }
 
-function Ligne({ label, valeur, last }: { label: string; valeur: string; last?: boolean }) {
+function Ligne({
+  label,
+  valeur,
+  last,
+  alerte,
+}: {
+  label: string;
+  valeur: string;
+  last?: boolean;
+  alerte?: boolean;
+}) {
   return (
     <div
       className={`flex justify-between gap-3.5 border-t border-coffee/10 py-3 ${last ? "border-b" : ""}`}
@@ -250,7 +281,7 @@ function Ligne({ label, valeur, last }: { label: string; valeur: string; last?: 
       <span className="font-sans text-[10px] font-bold tracking-[0.16em] text-taupe uppercase">
         {label}
       </span>
-      <span className="text-right text-sm break-all">{valeur}</span>
+      <span className={`text-right text-sm ${alerte ? "font-bold text-brownred" : ""}`}>{valeur}</span>
     </div>
   );
 }
@@ -329,6 +360,7 @@ function DetailModal({ carte, onClose }: { carte: CarteItem; onClose: () => void
             <Ligne label="Offert par" valeur={carte.offertPar} />
             <Ligne label="Acheteur" valeur={carte.acheteur} />
             <Ligne label="Email" valeur={carte.acheteurEmail || "—"} />
+            <Ligne label="Envoi de la carte" valeur={statutEmail(carte)} alerte={emailEnAttente(carte)} />
             <Ligne label="Téléphone" valeur={carte.acheteurTelephone || "—"} />
             <Ligne label="Valable jusqu'au" valeur={carte.finValidite} />
             <Ligne
@@ -365,7 +397,7 @@ function DetailModal({ carte, onClose }: { carte: CarteItem; onClose: () => void
             {carte.etat !== "remboursee" && (
               <>
                 <button type="button" onClick={() => ouvrir("email")} className={`${BOUTON_SECONDAIRE} flex-1`}>
-                  Renvoyer l&apos;email
+                  {carte.envoyeeLe ? "Renvoyer l'email" : "Envoyer l'email"}
                 </button>
                 <button type="button" onClick={() => ouvrir("prolonger")} className={`${BOUTON_SECONDAIRE} flex-1`}>
                   Prolonger
@@ -393,7 +425,7 @@ function DetailModal({ carte, onClose }: { carte: CarteItem; onClose: () => void
           className="mt-5"
           onSubmit={(e) => {
             e.preventDefault();
-            executer(() => renvoyerEmailCarte(carte.id, email), `Carte renvoyée à ${email.trim()}.`);
+            executer(() => renvoyerEmailCarte(carte.id, email), `Email envoyé à ${email.trim()}, avec la carte en PDF.`);
           }}
         >
           <Champ label="Email de l'acheteur">
@@ -666,7 +698,7 @@ function VenteModal({ soins, onClose }: { soins: SoinOffrable[]; onClose: () => 
   const [envoi, setEnvoi] = useState(false);
   const [erreur, setErreur] = useState("");
   const [vendue, setVendue] = useState<{ id: string; numero: string } | null>(null);
-  const [emailEnvoye, setEmailEnvoye] = useState(false);
+  const [statut, setStatut] = useState<StatutEmail>("sans_email");
 
   const soin = soins.find((s) => s.id === prestationId);
 
@@ -688,6 +720,7 @@ function VenteModal({ soins, onClose }: { soins: SoinOffrable[]; onClose: () => 
       setErreur(resultat.error ?? "La vente n'a pas pu être enregistrée.");
     } else {
       setVendue({ id: resultat.carteId, numero: resultat.numero });
+      setStatut(resultat.email ?? "sans_email");
     }
   }
 
@@ -698,7 +731,7 @@ function VenteModal({ soins, onClose }: { soins: SoinOffrable[]; onClose: () => 
     const resultat = await renvoyerEmailCarte(vendue.id, acheteurEmail);
     setEnvoi(false);
     if (resultat.error) setErreur(resultat.error);
-    else setEmailEnvoye(true);
+    else setStatut("envoye");
   }
 
   if (vendue) {
@@ -708,22 +741,32 @@ function VenteModal({ soins, onClose }: { soins: SoinOffrable[]; onClose: () => 
           Carte vendue
         </div>
         <div className="mt-1.5 font-serif text-[25px]">{vendue.numero}</div>
-        <p className="mt-2.5 text-[13.5px] leading-[1.6] text-clay">
-          La carte est enregistrée. Imprimez-la ou envoyez-la à l&apos;acheteur.
-        </p>
-        <Erreur message={erreur} />
-        {emailEnvoye && (
+        <p className="mt-2.5 text-[13.5px] leading-[1.6] text-clay">La vente est enregistrée.</p>
+        {statut === "envoye" && (
           <div role="status" className="mt-3 rounded-[10px] bg-sunflower/40 px-3.5 py-2.5 text-[12.5px] text-coffee">
-            Carte envoyée à {acheteurEmail.trim()}.
+            ✓ Email envoyé à <b>{acheteurEmail.trim()}</b>, avec la carte en PDF.
           </div>
         )}
+        {statut === "sans_email" && (
+          <div role="status" className="mt-3 rounded-[10px] bg-coffee/[0.06] px-3.5 py-2.5 text-[12.5px] text-coffee">
+            Aucun email envoyé (pas d&apos;adresse saisie). Imprimez la carte pour la remettre.
+          </div>
+        )}
+        {(statut === "echec" || statut === "non_configure") && !erreur && (
+          <div role="alert" className="mt-3 rounded-[10px] bg-brownred/10 px-3.5 py-2.5 text-[12.5px] text-brownred">
+            {statut === "echec"
+              ? `L'email à ${acheteurEmail.trim()} n'est pas parti. Réessayez, ou imprimez la carte.`
+              : "L'envoi d'emails n'est pas configuré sur ce site : aucun email n'est parti. Imprimez la carte."}
+          </div>
+        )}
+        <Erreur message={erreur} />
         <div className="mt-5 flex flex-wrap gap-2">
           <a href={urlPdf(vendue.id)} download className={`${BOUTON_PRINCIPAL} flex items-center justify-center`}>
             Télécharger le PDF
           </a>
-          {acheteurEmail.trim() && !emailEnvoye && (
+          {statut === "echec" && (
             <button type="button" disabled={envoi} onClick={envoyerEmail} className={`${BOUTON_SECONDAIRE} flex-1`}>
-              {envoi ? "Envoi…" : "Envoyer l'email"}
+              {envoi ? "Envoi…" : "Réessayer l'envoi"}
             </button>
           )}
           <button type="button" onClick={onClose} className={`${BOUTON_SECONDAIRE} flex-1`}>
@@ -789,7 +832,7 @@ function VenteModal({ soins, onClose }: { soins: SoinOffrable[]; onClose: () => 
           />
         </Champ>
         <div className="grid gap-3.5 md:grid-cols-2">
-          <Champ label="Email (facultatif)">
+          <Champ label="Email (facultatif : la carte y est envoyée)">
             <input
               type="email"
               value={acheteurEmail}

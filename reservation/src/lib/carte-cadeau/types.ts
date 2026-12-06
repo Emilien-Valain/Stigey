@@ -23,6 +23,7 @@ export type CarteCadeau = {
   etat: EtatCarte;
   reservationId: string | null; // Réservation active liée, s'il y en a
   createdAt: string;
+  envoyeeLe: string | null; // dernier email de la carte accepté par Resend
 };
 
 // Ce qui est imprimé sur le PDF.

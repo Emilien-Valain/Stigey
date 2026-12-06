@@ -66,16 +66,19 @@ function recapitulatif(carte: CarteCadeau): string {
   `;
 }
 
+// Ce que l'admin doit savoir d'un envoi : la carte est-elle vraiment partie ?
+export type ResultatEnvoi = "envoye" | "non_configure" | "echec";
+
 async function envoyer(params: {
   to: string;
   subject: string;
   html: string;
   pdf?: { nom: string; contenu: Uint8Array };
-}) {
+}): Promise<ResultatEnvoi> {
   const client = getResendClient();
   if (!client) {
     console.info(`[email] Resend non configuré (RESEND_API_KEY absente) — email "${params.subject}" à ${params.to} non envoyé.`);
-    return;
+    return "non_configure";
   }
 
   try {
@@ -94,21 +97,29 @@ async function envoyer(params: {
           ]
         : undefined,
     });
-    if (error) console.error(`[email] échec d'envoi ("${params.subject}" à ${params.to}) :`, error);
+    if (error) {
+      console.error(`[email] échec d'envoi ("${params.subject}" à ${params.to}) :`, error);
+      return "echec";
+    }
+    return "envoye";
   } catch (err) {
     console.error(`[email] échec d'envoi ("${params.subject}" à ${params.to}) :`, err);
+    return "echec";
   }
 }
 
 // À l'acheteur, avec le PDF à remettre au bénéficiaire. Sans email (vente au
 // salon sans adresse saisie) : rien à envoyer.
-export async function envoyerCarteCadeau(carte: CarteCadeau, pdf: Uint8Array): Promise<void> {
-  if (!carte.acheteurEmail) return;
+export async function envoyerCarteCadeau(
+  carte: CarteCadeau,
+  pdf: Uint8Array,
+): Promise<ResultatEnvoi | "sans_email"> {
+  if (!carte.acheteurEmail) return "sans_email";
 
   const prenom = carte.acheteurNom.trim().split(" ")[0];
   const cgv = `${urlSite()}/cgv-cartes-cadeaux`;
 
-  await envoyer({
+  return envoyer({
     to: carte.acheteurEmail,
     subject: `Votre carte cadeau Stigey — ${carte.soinNom}`,
     html: emailShell(`

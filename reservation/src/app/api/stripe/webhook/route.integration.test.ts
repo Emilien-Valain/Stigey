@@ -10,8 +10,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 
 vi.mock("@/lib/notify/carte-cadeau-emails", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/notify/carte-cadeau-emails")>()),
-  envoyerCarteCadeau: vi.fn(async () => {}),
-  envoyerNotificationCarteVendue: vi.fn(async () => {}),
+  envoyerCarteCadeau: vi.fn(async () => "envoye" as const),
+  envoyerNotificationCarteVendue: vi.fn(async () => "envoye" as const),
 }));
 
 import { envoyerCarteCadeau, envoyerNotificationCarteVendue } from "@/lib/notify/carte-cadeau-emails";
@@ -127,6 +127,18 @@ describe("POST /api/stripe/webhook", () => {
     expect(carte.numero).toBe(cartes[0].numero);
     expect(carte.acheteurEmail).toBe("marie@test.fr");
     expect(new TextDecoder().decode(pdf.slice(0, 5))).toBe("%PDF-");
+    expect(envoyerNotificationCarteVendue).toHaveBeenCalledTimes(1);
+  });
+
+  it("si l'email de la carte ne part pas, la carte reste marquée non envoyée", async () => {
+    vi.mocked(envoyerCarteCadeau).mockResolvedValueOnce("echec");
+    const sessionId = `cs_test_${randomUUID()}`;
+
+    expect((await POST(requete(evenement(sessionId)))).status).toBe(200);
+    const cartes = await cartesDeLaSession(sessionId);
+    expect(cartes).toHaveLength(1);
+    expect(cartes[0].carte_envoyee_le).toBeNull();
+    // La praticienne est prévenue quand même : elle renverra la carte depuis l'admin.
     expect(envoyerNotificationCarteVendue).toHaveBeenCalledTimes(1);
   });
 

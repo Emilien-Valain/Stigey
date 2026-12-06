@@ -119,8 +119,13 @@ async function enregistrerEtEnvoyer(session: Stripe.Checkout.Session) {
     if (!carte) throw new Error(`carte ${ligne.id} introuvable`);
     const pdf = await genererPdfCarte(carte);
     // Best-effort : ces deux fonctions loggent leurs erreurs sans les lever.
-    await envoyerCarteCadeau(carte, pdf);
+    const envoi = await envoyerCarteCadeau(carte, pdf);
     await envoyerNotificationCarteVendue(carte);
+    // La carte n'est pas partie : l'admin doit le voir (« jamais envoyée ») pour
+    // la renvoyer. La vente reste valable, Stripe n'a rien à relivrer.
+    if (envoi !== "envoye") {
+      await supabase.from("cartes_cadeaux").update({ carte_envoyee_le: null }).eq("id", ligne.id);
+    }
   } catch (erreur) {
     // Rien n'est parti : on libère la réservation pour que la relivraison réessaie.
     await supabase.from("cartes_cadeaux").update({ carte_envoyee_le: null }).eq("id", ligne.id);

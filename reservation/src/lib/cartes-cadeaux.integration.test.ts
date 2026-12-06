@@ -564,6 +564,7 @@ describe("versCarteCadeau() : ligne de la vue -> CarteCadeau", () => {
       etat: "utilisee",
       reservationId: reservation,
       createdAt: rows[0].created_at,
+      envoyeeLe: null,
     });
   });
 });

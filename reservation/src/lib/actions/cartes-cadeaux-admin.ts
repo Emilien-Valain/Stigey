@@ -11,6 +11,7 @@ import { calculerCreneaux } from "@/lib/creneaux";
 import { estDeadlock } from "@/lib/db-erreurs";
 import { emailValide, uuidValide } from "@/lib/validation";
 import { NON_CONNECTEE, type ResultatAction } from "./resultat";
+import type { CarteCadeau } from "@/lib/carte-cadeau/types";
 
 // Gestion des Cartes cadeaux par la praticienne (ADR-0011) : rattrapage
 // (renvoi de l'email), prolongation, remboursement, vente au salon. Chaque
@@ -138,11 +139,40 @@ export async function renvoyerEmailCarte(id: unknown, email: unknown): Promise<R
     revalider();
   }
 
-  await envoyerCarteCadeau(carte, await genererPdfCarte(carte));
+  const envoi = await envoyerEtNoter(supabase, carte);
+  if (envoi === "echec") {
+    return { error: "L'email n'est pas parti. Réessayez dans un instant, ou téléchargez le PDF." };
+  }
+  if (envoi === "non_configure") {
+    return { error: "L'envoi d'emails n'est pas configuré sur ce site : rien n'est parti. Téléchargez le PDF." };
+  }
   return {};
 }
 
-export type ResultatVente = { error?: string; carteId?: string; numero?: string };
+// Envoie la carte et note la date d'envoi si Resend l'a acceptée : l'admin
+// affiche ainsi si, et quand, la carte est partie.
+async function envoyerEtNoter(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  carte: CarteCadeau,
+): Promise<StatutEmail> {
+  const envoi = await envoyerCarteCadeau(carte, await genererPdfCarte(carte));
+  if (envoi === "envoye") {
+    await supabase
+      .from("cartes_cadeaux")
+      .update({ carte_envoyee_le: new Date().toISOString() })
+      .eq("id", carte.id);
+  }
+  return envoi;
+}
+
+export type StatutEmail = "envoye" | "non_configure" | "echec" | "sans_email";
+
+export type ResultatVente = {
+  error?: string;
+  carteId?: string;
+  numero?: string;
+  email?: StatutEmail;
+};
 
 function messageVente(message: string): string {
   if (message.includes("prestation_non_offrable") || message.includes("prestation_introuvable")) {
@@ -197,8 +227,17 @@ export async function vendreCarteAuSalon(input: unknown): Promise<ResultatVente>
     .single<{ id: string; numero: string }>();
   if (error) return { error: messageVente(error.message ?? "") };
 
+  // Un email saisi au salon : la carte y part tout de suite. La vente reste
+  // enregistrée même si l'envoi échoue (l'écran le dit, et propose de réessayer).
+  let email: StatutEmail = "sans_email";
+  if (emailSaisi) {
+    const carte = await getCarteCadeau(data.id, supabase);
+    if (carte) email = await envoyerEtNoter(supabase, carte);
+    else email = "echec";
+  }
+
   revalider();
-  return { carteId: data.id, numero: data.numero };
+  return { carteId: data.id, numero: data.numero, email };
 }
 
 // ================================================ Réservation depuis une carte

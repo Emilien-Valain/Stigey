@@ -37,6 +37,7 @@ const carte: CarteCadeau = {
   etat: "valide",
   reservationId: null,
   createdAt: "2026-12-06T10:00:00Z",
+  envoyeeLe: null,
 };
 
 const pdf = new Uint8Array([0x25, 0x50, 0x44, 0x46]); // "%PDF"
@@ -88,17 +89,17 @@ describe("envoyerCarteCadeau", () => {
   });
 
   it("ne fait rien sans email d'acheteur", async () => {
-    await envoyerCarteCadeau({ ...carte, acheteurEmail: null }, pdf);
+    await expect(envoyerCarteCadeau({ ...carte, acheteurEmail: null }, pdf)).resolves.toBe("sans_email");
     expect(send).not.toHaveBeenCalled();
   });
 
-  it("ne remonte jamais une erreur d'envoi", async () => {
+  it("ne lève jamais d'erreur d'envoi, mais signale l'échec", async () => {
     const erreur = vi.spyOn(console, "error").mockImplementation(() => {});
     send.mockRejectedValue(new Error("réseau"));
-    await expect(envoyerCarteCadeau(carte, pdf)).resolves.toBeUndefined();
+    await expect(envoyerCarteCadeau(carte, pdf)).resolves.toBe("echec");
 
     send.mockResolvedValue({ data: null, error: { message: "domaine non vérifié" } });
-    await expect(envoyerCarteCadeau(carte, pdf)).resolves.toBeUndefined();
+    await expect(envoyerCarteCadeau(carte, pdf)).resolves.toBe("echec");
 
     expect(erreur).toHaveBeenCalledTimes(2);
     erreur.mockRestore();
@@ -107,7 +108,7 @@ describe("envoyerCarteCadeau", () => {
   it("ne fait rien si Resend n'est pas configuré", async () => {
     const info = vi.spyOn(console, "info").mockImplementation(() => {});
     clientConfigure = false;
-    await envoyerCarteCadeau(carte, pdf);
+    await expect(envoyerCarteCadeau(carte, pdf)).resolves.toBe("non_configure");
     expect(send).not.toHaveBeenCalled();
     info.mockRestore();
   });

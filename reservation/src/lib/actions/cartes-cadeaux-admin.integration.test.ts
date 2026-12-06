@@ -30,7 +30,7 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => session }));
 vi.mock("@/lib/notify/carte-cadeau-emails", async (original) => ({
   ...(await original<typeof import("@/lib/notify/carte-cadeau-emails")>()),
-  envoyerCarteCadeau: vi.fn(async () => {}),
+  envoyerCarteCadeau: vi.fn(async () => "envoye" as const),
 }));
 vi.mock("@/lib/notify/reservation-emails", async (original) => ({
   ...(await original<typeof import("@/lib/notify/reservation-emails")>()),
@@ -128,11 +128,17 @@ async function creerCarte({
 
 async function lireCarte(id: string) {
   const { rows } = await pg.query(
-    `select to_char(valable_jusqu_au, 'YYYY-MM-DD') as fin, remboursee, acheteur_email, etat
+    `select to_char(valable_jusqu_au, 'YYYY-MM-DD') as fin, remboursee, acheteur_email, etat, carte_envoyee_le
      from cartes_cadeaux_etat where id = $1`,
     [id],
   );
-  return rows[0] as { fin: string; remboursee: boolean; acheteur_email: string | null; etat: string };
+  return rows[0] as {
+    fin: string;
+    remboursee: boolean;
+    acheteur_email: string | null;
+    etat: string;
+    carte_envoyee_le: Date | null;
+  };
 }
 
 // Réservation active liée : la carte passe à « utilisée ».
@@ -241,6 +247,24 @@ describe("renvoyerEmailCarte", () => {
     expect(Buffer.from(pdf).subarray(0, 5).toString()).toBe("%PDF-");
   });
 
+  it("note la date d'envoi quand l'email est parti", async () => {
+    const id = await creerCarte({ email: "paul@ancien.fr" });
+    expect((await lireCarte(id)).carte_envoyee_le).toBeNull();
+
+    await renvoyerEmailCarte(id, "paul@ancien.fr");
+    expect((await lireCarte(id)).carte_envoyee_le).not.toBeNull();
+  });
+
+  it("dit clairement quand l'email n'est pas parti", async () => {
+    const id = await creerCarte({ email: "paul@ancien.fr" });
+
+    vi.mocked(envoyerCarteCadeau).mockResolvedValueOnce("echec");
+    expect((await renvoyerEmailCarte(id, "paul@ancien.fr")).error).toMatch(/n'est pas parti/);
+    vi.mocked(envoyerCarteCadeau).mockResolvedValueOnce("non_configure");
+    expect((await renvoyerEmailCarte(id, "paul@ancien.fr")).error).toMatch(/pas configuré/);
+    expect((await lireCarte(id)).carte_envoyee_le).toBeNull();
+  });
+
   it("refuse une adresse invalide sans rien envoyer", async () => {
     const id = await creerCarte({ email: "paul@ancien.fr" });
 
@@ -271,6 +295,54 @@ describe("vendreCarteAuSalon", () => {
       [resultat.carteId],
     );
     expect(rows[0]).toEqual({ origine: "salon", prix_centimes: 6500, acheteur_email: null });
+  });
+
+  it("sans email, n'envoie rien et le dit", async () => {
+    const resultat = await vendreCarteAuSalon({
+      prestationId,
+      varianteId: null,
+      acheteurNom: "Nora Benali",
+      acheteurEmail: "",
+      beneficiaireNom: "Yasmine Benali",
+      offertPar: "Nora",
+    });
+    cartesCreees.push(resultat.carteId!);
+    expect(resultat.email).toBe("sans_email");
+    expect(envoyerCarteCadeau).not.toHaveBeenCalled();
+  });
+
+  it("avec un email, envoie la carte tout de suite et note l'envoi", async () => {
+    const resultat = await vendreCarteAuSalon({
+      prestationId,
+      varianteId: null,
+      acheteurNom: "Nora Benali",
+      acheteurEmail: "nora@exemple.fr",
+      beneficiaireNom: "Yasmine Benali",
+      offertPar: "Nora",
+    });
+    cartesCreees.push(resultat.carteId!);
+
+    expect(resultat.email).toBe("envoye");
+    expect(envoyerCarteCadeau).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(envoyerCarteCadeau).mock.calls[0][0].numero).toBe(resultat.numero);
+    expect((await lireCarte(resultat.carteId!)).carte_envoyee_le).not.toBeNull();
+  });
+
+  it("la vente est enregistrée même si l'email échoue", async () => {
+    vi.mocked(envoyerCarteCadeau).mockResolvedValueOnce("echec");
+    const resultat = await vendreCarteAuSalon({
+      prestationId,
+      varianteId: null,
+      acheteurNom: "Nora Benali",
+      acheteurEmail: "nora@exemple.fr",
+      beneficiaireNom: "Yasmine Benali",
+      offertPar: "Nora",
+    });
+    cartesCreees.push(resultat.carteId!);
+
+    expect(resultat.error).toBeUndefined();
+    expect(resultat.email).toBe("echec");
+    expect((await lireCarte(resultat.carteId!)).carte_envoyee_le).toBeNull();
   });
 
   it("refuse un formulaire incomplet", async () => {

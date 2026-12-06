@@ -25,10 +25,11 @@ export type LigneCarteCadeau = {
   etat: EtatCarte;
   reservation_id: string | null;
   created_at: string;
+  carte_envoyee_le: string | null;
 };
 
 const COLONNES =
-  "id, numero, prestation_id, variante_id, soin_nom, duree_minutes, prix_centimes, acheteur_nom, acheteur_email, acheteur_telephone, beneficiaire_nom, offert_par, valable_jusqu_au, origine, etat, reservation_id, created_at";
+  "id, numero, prestation_id, variante_id, soin_nom, duree_minutes, prix_centimes, acheteur_nom, acheteur_email, acheteur_telephone, beneficiaire_nom, offert_par, valable_jusqu_au, origine, etat, reservation_id, created_at, carte_envoyee_le";
 
 export function versCarteCadeau(ligne: LigneCarteCadeau): CarteCadeau {
   return {
@@ -49,6 +50,7 @@ export function versCarteCadeau(ligne: LigneCarteCadeau): CarteCadeau {
     etat: ligne.etat,
     reservationId: ligne.reservation_id,
     createdAt: ligne.created_at,
+    envoyeeLe: ligne.carte_envoyee_le,
   };
 }
 

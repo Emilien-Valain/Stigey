@@ -9,6 +9,15 @@ import CartesCadeauxClient, { type CarteItem, type SoinOffrable } from "./Cartes
 // appelle), puis les autres ; à état égal, les plus récentes d'abord.
 const RANG: Record<EtatCarte, number> = { valide: 0, utilisee: 1, expiree: 2, remboursee: 3 };
 
+const DATE_ENVOI = new Intl.DateTimeFormat("fr-FR", {
+  timeZone: "Europe/Paris",
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
 export default async function CartesCadeauxPage() {
   const [cartes, prestations] = await Promise.all([getCartesCadeaux(), getPrestations()]);
 
@@ -29,6 +38,7 @@ export default async function CartesCadeauxPage() {
       venduLe: dateLongue(c.createdAt.slice(0, 10)),
       origine: c.origine,
       etat: c.etat,
+      envoyeeLe: c.envoyeeLe ? DATE_ENVOI.format(new Date(c.envoyeeLe)) : "",
     }));
 
   const soins: SoinOffrable[] = prestations
