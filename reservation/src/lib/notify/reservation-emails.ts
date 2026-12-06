@@ -168,7 +168,8 @@ export async function envoyerNotificationPraticienne(r: ReservationPourEmail) {
       <p>Bonjour ${praticienneNom().split(" ")[0]},</p>
       <p>Une nouvelle réservation vient d'arriver :</p>
       ${creneauBox(creneauLabel(r.jour, r.heureDebut), r.prestationNom)}
-      <p style="margin:0;">${r.nom}<br>${r.email}${r.telephone ? `<br>${r.telephone}` : ""}</p>
+      <p style="margin:0;">${r.nom}<br>${r.email}${r.telephone ? `<br>${r.telephone}` : ""}</p>${r.carteCadeauNumero ? `
+      <p>Réglé par carte cadeau n° <strong>${r.carteCadeauNumero}</strong>.</p>` : ""}
       <p>Invitation calendrier en pièce jointe.</p>
     `),
     ics: { contenu: ics, methode: "REQUEST" },

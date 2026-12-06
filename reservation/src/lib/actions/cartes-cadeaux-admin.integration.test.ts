@@ -100,7 +100,7 @@ afterAll(async () => {
   await pg.query(`delete from prestations where id = $1`, [prestationId]);
   await pg.query(`delete from categories_prestations where id = $1`, [categorieId]);
   await pg.end();
-  await session?.auth.signOut();
+  await session?.auth.signOut({ scope: "local" }); // pas de révocation des autres sessions de test
 });
 
 beforeEach(() => {

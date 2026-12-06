@@ -15,6 +15,27 @@ function ajouterMinutes(heure: string, minutes: number): string {
   return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
 }
 
+type ResaPourDuree = {
+  prestation_id: string;
+  variante_id: string | null;
+  heure_debut: string;
+  heure_fin: string;
+  carte_cadeau_id: string | null;
+};
+
+// Durée à garder lors d'un Report. Réservation réglée par Carte cadeau : la
+// durée est figée par la carte (ADR-0011), on garde celle déjà réservée.
+// Sinon : durée actuelle de la Variante réservée (ou de la Prestation simple) ;
+// si elle n'existe plus (Variante désactivée), on garde la durée déjà réservée.
+async function dureeDuReport(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  resa: ResaPourDuree,
+): Promise<number> {
+  const dejaReservee = minutesEntre(resa.heure_debut, resa.heure_fin);
+  if (resa.carte_cadeau_id) return dejaReservee;
+  return (await dureeReservable(supabase, resa.prestation_id, resa.variante_id)) ?? dejaReservee;
+}
+
 function revalider() {
   revalidatePath("/admin/aujourdhui");
   revalidatePath("/admin/reservations");
@@ -85,7 +106,7 @@ export async function reporterReservation(
   const supabase = await createClient();
   const { data: existante, error: fetchError } = await supabase
     .from("reservations")
-    .select("prestation_id, variante_id, jour, heure_debut, heure_fin, ics_sequence")
+    .select("prestation_id, variante_id, jour, heure_debut, heure_fin, ics_sequence, carte_cadeau_id")
     .eq("id", id)
     .single();
 
@@ -93,11 +114,7 @@ export async function reporterReservation(
 
   const ancienJour = existante.jour;
   const ancienneHeure = existante.heure_debut;
-  // Durée actuelle de la Variante réservée (ou de la Prestation simple) ; si
-  // elle n'existe plus (Variante désactivée), on garde la durée déjà réservée.
-  const duree =
-    (await dureeReservable(supabase, existante.prestation_id, existante.variante_id)) ??
-    minutesEntre(existante.heure_debut, existante.heure_fin);
+  const duree = await dureeDuReport(supabase, existante);
   const heureFin = ajouterMinutes(heureDebut, duree);
 
   const appliquerReport = () =>
@@ -165,18 +182,17 @@ export async function listerCreneauxPourReport(
 
   const { data: resa } = await supabase
     .from("reservations")
-    .select("prestation_id, variante_id, heure_debut, heure_fin")
+    .select("prestation_id, variante_id, heure_debut, heure_fin, carte_cadeau_id")
     .eq("id", reservationId)
     .single();
   if (!resa) return [];
 
-  const [dureeCourante, { data: reglages }, { data: dispos }] = await Promise.all([
-    dureeReservable(supabase, resa.prestation_id, resa.variante_id),
+  const [dureeMinutes, { data: reglages }, { data: dispos }] = await Promise.all([
+    dureeDuReport(supabase, resa),
     supabase.from("reglages").select("battement_minutes").eq("id", 1).single(),
     supabase.from("disponibilites_recurrentes").select("jour_semaine, ouvert, heure_debut, heure_fin"),
   ]);
   if (!reglages || !dispos) return [];
-  const dureeMinutes = dureeCourante ?? minutesEntre(resa.heure_debut, resa.heure_fin);
 
   const debut = new Date();
   debut.setDate(debut.getDate() + 1);

@@ -354,7 +354,12 @@ function DetailModal({ carte, onClose }: { carte: CarteItem; onClose: () => void
                 Créer la réservation
               </button>
             )}
-            <a href={urlPdf(carte.id)} download className={`${BOUTON_PRINCIPAL} flex items-center justify-center`}>
+            {/* Carte valide : « Créer la réservation » reste l'action principale. */}
+            <a
+              href={urlPdf(carte.id)}
+              download
+              className={`${carte.etat === "valide" ? `${BOUTON_SECONDAIRE} flex-1` : BOUTON_PRINCIPAL} flex items-center justify-center`}
+            >
               Télécharger le PDF
             </a>
             {carte.etat !== "remboursee" && (

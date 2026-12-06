@@ -13,7 +13,11 @@ vi.mock("./resend", () => ({
 }));
 
 import { envoyerCarteCadeau, envoyerNotificationCarteVendue, urlSite } from "./carte-cadeau-emails";
-import { envoyerConfirmation, type ReservationPourEmail } from "./reservation-emails";
+import {
+  envoyerConfirmation,
+  envoyerNotificationPraticienne,
+  type ReservationPourEmail,
+} from "./reservation-emails";
 
 const carte: CarteCadeau = {
   id: "c1",
@@ -136,7 +140,7 @@ describe("urlSite", () => {
   });
 });
 
-describe("envoyerConfirmation et carte cadeau", () => {
+describe("envoyerConfirmation et envoyerNotificationPraticienne avec carte cadeau", () => {
   const reservation: ReservationPourEmail = {
     id: "r1",
     jour: "2027-01-12",
@@ -156,6 +160,20 @@ describe("envoyerConfirmation et carte cadeau", () => {
   it("reste identique sans numéro de carte", async () => {
     await envoyerConfirmation(reservation);
     await envoyerConfirmation({ ...reservation, carteCadeauNumero: null });
+    const [sans, avecNull] = send.mock.calls.map((c) => c[0].html as string);
+    expect(sans).not.toContain("carte cadeau");
+    expect(avecNull).toBe(sans);
+  });
+
+  it("la notification à la praticienne mentionne la carte cadeau quand un numéro est fourni", async () => {
+    await envoyerNotificationPraticienne({ ...reservation, carteCadeauNumero: "STG-7K4P" });
+    expect(send.mock.calls[0][0].to).toBe("praticienne@stigey.fr");
+    expect(send.mock.calls[0][0].html).toContain("Réglé par carte cadeau n° <strong>STG-7K4P</strong>");
+  });
+
+  it("la notification à la praticienne reste identique sans numéro de carte", async () => {
+    await envoyerNotificationPraticienne(reservation);
+    await envoyerNotificationPraticienne({ ...reservation, carteCadeauNumero: null });
     const [sans, avecNull] = send.mock.calls.map((c) => c[0].html as string);
     expect(sans).not.toContain("carte cadeau");
     expect(avecNull).toBe(sans);
