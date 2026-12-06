@@ -3,6 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
+import { useState } from "react";
 
 const NAV = [
   { href: "/prestations", label: "Les soins" },
@@ -13,6 +14,7 @@ const NAV = [
 
 export default function Header() {
   const pathname = usePathname();
+  const [ouvert, setOuvert] = useState(false);
 
   return (
     <header className="sticky top-0 z-50 bg-coffee/90 backdrop-blur-md">
@@ -48,13 +50,51 @@ export default function Header() {
           </Link>
         </nav>
 
-        <Link
-          href="/reservation"
-          className="rounded-full bg-sunflower px-[18px] py-[11px] font-sans text-xs font-bold tracking-[0.04em] text-coffee transition-all duration-200 active:scale-[0.96] md:hidden"
-        >
-          Réserver
-        </Link>
+        <div className="flex items-center gap-3 md:hidden">
+          <Link
+            href="/reservation"
+            onClick={() => setOuvert(false)}
+            className="rounded-full bg-sunflower px-[18px] py-[11px] font-sans text-xs font-bold tracking-[0.04em] text-coffee transition-all duration-200 active:scale-[0.96]"
+          >
+            Réserver
+          </Link>
+          <button
+            type="button"
+            onClick={() => setOuvert((o) => !o)}
+            aria-expanded={ouvert}
+            aria-controls="menu-mobile"
+            aria-label={ouvert ? "Fermer le menu" : "Ouvrir le menu"}
+            className="flex h-10 w-10 flex-col items-center justify-center gap-[5px] rounded-full text-sand active:bg-ivory/10"
+          >
+            <span
+              className={`block h-[1.5px] w-5 bg-current transition-transform duration-200 ${ouvert ? "translate-y-[6.5px] rotate-45" : ""}`}
+            />
+            <span
+              className={`block h-[1.5px] w-5 bg-current transition-opacity duration-200 ${ouvert ? "opacity-0" : ""}`}
+            />
+            <span
+              className={`block h-[1.5px] w-5 bg-current transition-transform duration-200 ${ouvert ? "-translate-y-[6.5px] -rotate-45" : ""}`}
+            />
+          </button>
+        </div>
       </div>
+
+      {ouvert && (
+        <nav id="menu-mobile" className="border-t border-ivory/10 px-5 pt-2 pb-6 md:hidden">
+          {NAV.map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              onClick={() => setOuvert(false)}
+              className={`block border-b border-ivory/10 py-4 font-sans text-[13px] font-bold tracking-[0.14em] uppercase ${
+                pathname === item.href ? "text-sunflower" : "text-sand active:text-ivory"
+              }`}
+            >
+              {item.label}
+            </Link>
+          ))}
+        </nav>
+      )}
     </header>
   );
 }
