@@ -1,0 +1,129 @@
+import type Stripe from "stripe";
+import { genererPdfCarte } from "@/lib/carte-cadeau/pdf";
+import { getCarteCadeau } from "@/lib/data/cartes-cadeaux";
+import { envoyerCarteCadeau, envoyerNotificationCarteVendue } from "@/lib/notify/carte-cadeau-emails";
+import { getStripe, secretWebhook, type MetadonneesCarte } from "@/lib/stripe";
+import { createServiceClient } from "@/lib/supabase/service";
+
+// Webhook Stripe des Cartes cadeaux (ADR-0011) : la carte n'existe qu'une fois
+// le paiement confirmé. Écoute checkout.session.completed, et
+// checkout.session.async_payment_succeeded pour un moyen de paiement différé
+// (la session est alors encore « unpaid » au premier évènement).
+//
+// Relivraisons : enregistrer_carte_payee est idempotente (une session = une
+// carte) et les emails ne partent qu'une fois, grâce à carte_envoyee_le
+// (migration 0007). Toute erreur avant l'envoi répond 500 : Stripe relivre.
+
+const EVENEMENTS_PAIEMENT = new Set<string>([
+  "checkout.session.completed",
+  "checkout.session.async_payment_succeeded",
+]);
+
+function reponse(statut: number, message: string) {
+  return Response.json({ message }, { status: statut });
+}
+
+export async function POST(request: Request) {
+  let secret: string;
+  try {
+    secret = secretWebhook();
+  } catch (erreur) {
+    console.error("[stripe] webhook non configuré", erreur);
+    return reponse(500, "webhook non configuré");
+  }
+
+  // La signature porte sur le corps brut : surtout ne pas le parser avant.
+  const corps = await request.text();
+  const signature = request.headers.get("stripe-signature") ?? "";
+
+  let evenement: Stripe.Event;
+  try {
+    evenement = getStripe().webhooks.constructEvent(corps, signature, secret);
+  } catch {
+    return reponse(400, "signature invalide");
+  }
+
+  if (!EVENEMENTS_PAIEMENT.has(evenement.type)) {
+    return reponse(200, "ignoré");
+  }
+
+  const session = evenement.data.object as Stripe.Checkout.Session;
+  if (session.payment_status !== "paid") {
+    // Paiement différé pas encore encaissé : async_payment_succeeded suivra.
+    return reponse(200, "en attente du paiement");
+  }
+
+  try {
+    await enregistrerEtEnvoyer(session);
+  } catch (erreur) {
+    console.error(`[stripe] session ${session.id} non traitée`, erreur);
+    return reponse(500, "erreur de traitement");
+  }
+  return reponse(200, "ok");
+}
+
+function lireMetadonnees(session: Stripe.Checkout.Session): MetadonneesCarte | null {
+  const m = session.metadata ?? {};
+  if (!m.prestation_id || !m.acheteur_nom || !m.acheteur_email || !m.beneficiaire_nom || !m.offert_par) {
+    return null;
+  }
+  return {
+    prestation_id: m.prestation_id,
+    variante_id: m.variante_id ?? "",
+    acheteur_nom: m.acheteur_nom,
+    acheteur_email: m.acheteur_email,
+    acheteur_telephone: m.acheteur_telephone ?? "",
+    beneficiaire_nom: m.beneficiaire_nom,
+    offert_par: m.offert_par,
+  };
+}
+
+async function enregistrerEtEnvoyer(session: Stripe.Checkout.Session) {
+  const metadonnees = lireMetadonnees(session);
+  if (!metadonnees) {
+    // Session payée qui ne vient pas du formulaire de carte cadeau : rien à faire.
+    console.warn(`[stripe] session ${session.id} sans métadonnées de carte cadeau, ignorée`);
+    return;
+  }
+
+  const supabase = createServiceClient();
+
+  const { data: ligne, error } = await supabase
+    .rpc("enregistrer_carte_payee", {
+      p_session_id: session.id,
+      p_prestation_id: metadonnees.prestation_id,
+      p_variante_id: metadonnees.variante_id || null,
+      // Le montant réellement payé, pas le tarif du moment.
+      p_prix_centimes: session.amount_total ?? 0,
+      p_acheteur_nom: metadonnees.acheteur_nom,
+      p_acheteur_email: metadonnees.acheteur_email,
+      p_acheteur_telephone: metadonnees.acheteur_telephone || null,
+      p_beneficiaire_nom: metadonnees.beneficiaire_nom,
+      p_offert_par: metadonnees.offert_par,
+    })
+    .single<{ id: string }>();
+  if (error) throw error;
+
+  // Réserve l'envoi : une seule livraison obtient la ligne.
+  const { data: reservee, error: erreurReservation } = await supabase
+    .from("cartes_cadeaux")
+    .update({ carte_envoyee_le: new Date().toISOString() })
+    .eq("id", ligne.id)
+    .is("carte_envoyee_le", null)
+    .select("id");
+  if (erreurReservation) throw erreurReservation;
+  if (!reservee || reservee.length === 0) return; // déjà envoyée
+
+  try {
+    const carte = await getCarteCadeau(ligne.id, supabase);
+    if (!carte) throw new Error(`carte ${ligne.id} introuvable`);
+    const pdf = await genererPdfCarte(carte);
+    // Best-effort : ces deux fonctions loggent leurs erreurs sans les lever.
+    await envoyerCarteCadeau(carte, pdf);
+    await envoyerNotificationCarteVendue(carte);
+  } catch (erreur) {
+    // Rien n'est parti : on libère la réservation pour que la relivraison réessaie.
+    await supabase.from("cartes_cadeaux").update({ carte_envoyee_le: null }).eq("id", ligne.id);
+    throw erreur;
+  }
+}
