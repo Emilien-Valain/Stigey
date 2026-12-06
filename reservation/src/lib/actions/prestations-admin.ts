@@ -42,6 +42,7 @@ export async function enregistrerPrestation(input: unknown): Promise<ResultatAct
       description: p.description,
       cible: p.cible,
       mise_en_avant: p.miseEnAvant,
+      offrable: p.offrable,
       image_url: p.image,
     },
     p_variantes: p.variantes.map((v) => ({

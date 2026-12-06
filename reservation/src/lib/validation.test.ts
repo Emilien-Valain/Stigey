@@ -74,7 +74,7 @@ describe("validerPrestation", () => {
   it("accepte une prestation complète et nettoie le nom", () => {
     expect(validerPrestation(valide)).toEqual({
       ok: true,
-      valeur: { ...valide, nom: "Head spa signature", image: "", variantes: [] },
+      valeur: { ...valide, nom: "Head spa signature", image: "", variantes: [], offrable: true },
     });
   });
 
@@ -169,6 +169,19 @@ describe("validerPrestation", () => {
 
   it("rejette une mise en avant qui n'est pas un booléen", () => {
     expect(validerPrestation({ ...valide, miseEnAvant: "oui" }).ok).toBe(false);
+  });
+
+  it("rend la prestation offrable par défaut (case absente)", () => {
+    expect(validerPrestation(valide)).toMatchObject({ ok: true, valeur: { offrable: true } });
+    expect(validerPrestation({ ...valide, offrable: false })).toMatchObject({
+      ok: true,
+      valeur: { offrable: false },
+    });
+  });
+
+  it("rejette une case offrable qui n'est pas un booléen", () => {
+    expect(validerPrestation({ ...valide, offrable: "oui" }).ok).toBe(false);
+    expect(validerPrestation({ ...valide, offrable: null }).ok).toBe(false);
   });
 
   it("rejette des textes trop longs", () => {

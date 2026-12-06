@@ -26,6 +26,7 @@ type Form = {
   id?: string;
   categorieId: string;
   miseEnAvant: boolean;
+  offrable: boolean;
   image: string;
   nom: string;
   duree: number;
@@ -46,6 +47,7 @@ function versForm(categorieId: string, p?: Prestation): Form {
         id: p.id,
         categorieId: p.categorieId,
         miseEnAvant: p.miseEnAvant,
+        offrable: p.offrable,
         image: p.image,
         nom: p.nom,
         duree: p.dureeMinutes ?? 60,
@@ -64,6 +66,7 @@ function versForm(categorieId: string, p?: Prestation): Form {
     : {
         categorieId,
         miseEnAvant: false,
+        offrable: true,
         image: "",
         nom: "",
         duree: 60,
@@ -124,6 +127,7 @@ export default function PrestationsClient({
           id: form.id,
           categorieId: form.categorieId,
           miseEnAvant: form.miseEnAvant,
+          offrable: form.offrable,
           image: form.image,
           nom: form.nom,
           dureeMinutes: form.duree,
@@ -308,6 +312,11 @@ export default function PrestationsClient({
                     </span>
                   )}
                 </div>
+                {!p.offrable && (
+                  <div className="mt-1.5 font-sans text-[9.5px] font-bold tracking-[0.16em] text-taupe uppercase">
+                    Non offrable en carte cadeau
+                  </div>
+                )}
                 <div className="mt-2 flex items-center gap-2 font-sans text-[10.5px] font-bold tracking-[0.13em] text-brownred uppercase">
                   <span>{p.duree}</span>
                   <span className="h-[3px] w-[3px] rounded-full bg-sand" />
@@ -541,6 +550,15 @@ export default function PrestationsClient({
               <span className="text-[13.5px] leading-[1.4] text-coffee">
                 Mettre ce soin en valeur sur le site
               </span>
+            </label>
+            <label className="flex min-h-[44px] items-center gap-3 md:col-span-2">
+              <input
+                type="checkbox"
+                checked={form.offrable}
+                onChange={(e) => setForm({ ...form, offrable: e.target.checked })}
+                className="h-5 w-5 accent-brownred"
+              />
+              <span className="text-[13.5px] leading-[1.4] text-coffee">Offrable en carte cadeau</span>
             </label>
             {form.miseEnAvant && (
               <fieldset className="md:col-span-2">
