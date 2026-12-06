@@ -31,14 +31,10 @@ export default async function PrestationsPage() {
           </h1>
         </div>
         <p className="mt-3.5 text-[14.5px] leading-[1.65] text-sand md:hidden">
-          Tous les soins commencent par un temps d&apos;écoute et une
-          observation du cuir chevelu. Le protocole s&apos;ajuste ensuite à
-          votre texture.
+          Tous les soins commencent par un temps d&apos;écoute.
         </p>
         <p className="hidden text-base leading-[1.75] text-sand md:block">
-          Tous les soins commencent par un temps d&apos;écoute et une
-          observation du cuir chevelu. Le protocole s&apos;ajuste ensuite à
-          votre texture, à votre sensibilité et à vos habitudes.
+          Tous les soins commencent par un temps d&apos;écoute.
         </p>
       </section>
 
@@ -163,8 +159,8 @@ export default async function PrestationsPage() {
                 Rythme conseillé
               </div>
               <p className="mt-1.5 text-[13px] leading-[1.6] text-latte">
-                Un soin toutes les 4 à 6 semaines pour installer un vrai
-                changement.
+                Un soin toutes les 3 à 4 semaines, soit environ une fois par
+                mois, pour installer un vrai changement.
               </p>
             </div>
             <div>
@@ -198,8 +194,8 @@ export default async function PrestationsPage() {
               Rythme conseillé
             </div>
             <p className="mt-[7px] text-[12.5px] leading-[1.65] text-clay">
-              Un soin toutes les 4 à 6 semaines pour installer un vrai
-              changement.
+              Un soin toutes les 3 à 4 semaines, soit environ une fois par
+              mois, pour installer un vrai changement.
             </p>
           </div>
           <div>

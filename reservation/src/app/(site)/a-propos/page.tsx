@@ -174,19 +174,23 @@ export default function AProposPage() {
             </h2>
             <div className="mt-2.5 space-y-3 text-[13.5px] leading-[1.7] text-[#f3d4cf] md:mt-[18px] md:space-y-4 md:text-[15px] md:leading-[1.8]">
               <p>
-                STIGEY est inspiré du cauri, ce petit coquillage que l&apos;on retrouve depuis des
-                siècles dans différentes sociétés africaines.
+                STIGEY est le prénom qu&apos;on m&apos;a donné en Éthiopie, mon pays d&apos;origine.
+                J&apos;en ai fait le nom de ma marque parce qu&apos;il porte mes racines.
               </p>
               <p>
-                Un objet simple en apparence, mais chargé d&apos;histoire, dont la présence a
-                traversé les époques et les cultures.
+                Mon logo est un cauri. Ce coquillage accompagne depuis des siècles les arts et les
+                parures africaines, comme symbole de richesse, de beauté et de transmission. Il a
+                toujours servi à élever la beauté africaine.
               </p>
               <p>
-                J&apos;ai choisi ce nom pour ce qu&apos;il évoque : mes racines à l&apos;Éthiopie.
+                <strong className="font-semibold text-ivory">Ma conviction</strong> : le cheveu
+                crépu manque de transmission. On lui a trop peu transmis d&apos;informations, de
+                savoirs, de repères. C&apos;est pour ça qu&apos;il est si souvent difficile à
+                sublimer.
               </p>
               <p>
-                Le cauri est devenu l&apos;un des symboles de STIGEY, comme un lien entre ce qui
-                nous précède et ce que nous construisons aujourd&apos;hui.
+                STIGEY est ma façon de transmettre. Comprendre votre cheveu, vous donner les clés
+                pour en révéler toute la richesse.
               </p>
             </div>
           </div>
