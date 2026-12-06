@@ -66,6 +66,8 @@ export type PrestationValidee = {
   description: string;
   cible: string;
   miseEnAvant: boolean;
+  // Vendable en Carte cadeau. Absent = true (case cochée par défaut).
+  offrable: boolean;
   // Chemin sous /images/ ("" = aucune). L'existence du fichier est vérifiée
   // côté serveur (actions/prestations-admin.ts), pas ici : ce module reste pur.
   image: string;
@@ -137,6 +139,8 @@ export function validerPrestation(input: unknown): Validation<PrestationValidee>
   if (simple && !entierBorne(p.dureeMinutes, 1, DUREE_MAX_MINUTES)) return invalide("Durée invalide.");
   if (simple && !entierBorne(p.prixCentimes, 0, PRIX_MAX_CENTIMES)) return invalide("Prix invalide.");
   if (typeof p.miseEnAvant !== "boolean") return invalide("Prestation invalide.");
+  const offrable = p.offrable ?? true;
+  if (p.offrable === null || typeof offrable !== "boolean") return invalide("Prestation invalide.");
   const image = p.image ?? "";
   if (
     typeof image !== "string" ||
@@ -169,6 +173,7 @@ export function validerPrestation(input: unknown): Validation<PrestationValidee>
       description: p.description as string,
       cible: p.cible as string,
       miseEnAvant: p.miseEnAvant,
+      offrable,
       image,
     },
   };

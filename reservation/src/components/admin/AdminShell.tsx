@@ -8,6 +8,7 @@ import { logout } from "@/lib/actions/auth";
 const NAV = [
   { href: "/admin/aujourdhui", label: "Aujourd'hui" },
   { href: "/admin/reservations", label: "Réservations" },
+  { href: "/admin/cartes-cadeaux", label: "Cartes cadeaux" },
   { href: "/admin/prestations", label: "Prestations" },
   { href: "/admin/disponibilites", label: "Disponibilités récurrentes" },
   { href: "/admin/indisponibilites", label: "Indisponibilités" },

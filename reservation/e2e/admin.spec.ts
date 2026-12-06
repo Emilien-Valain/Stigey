@@ -106,4 +106,39 @@ test.describe.serial("espace praticienne", () => {
     await page.getByRole("button", { name: "Supprimer la catégorie", exact: true }).click();
     await expect(page.getByRole("heading", { name: categorie })).toHaveCount(0);
   });
+  test("cartes cadeaux : la liste montre les cartes du seed, filtre, recherche et PDF", async ({
+    page,
+  }) => {
+    await page.goto("/admin");
+    await page.getByLabel("Email").fill("praticienne@stigey.fr");
+    await page.getByPlaceholder("••••••••").fill("stigey-dev-2026");
+    await page.getByRole("button", { name: "Se connecter" }).click();
+    await expect(page).toHaveURL(/\/admin\/aujourdhui/);
+
+    await page.getByRole("link", { name: "Cartes cadeaux" }).click();
+    await expect(page.getByRole("heading", { name: "Cartes cadeaux" })).toBeVisible();
+
+    // supabase/seed.sql : une valide en ligne, une valide au salon, une
+    // utilisée, une expirée.
+    const numero = (n: string) => page.getByText(n, { exact: true }).filter({ visible: true });
+    for (const n of ["STG-7K4P", "STG-M3QX", "STG-R8HD", "STG-W2ZB"]) {
+      await expect(numero(n)).toBeVisible();
+    }
+
+    await page.getByRole("button", { name: "Expirée", exact: true }).click();
+    await expect(numero("STG-W2ZB")).toBeVisible();
+    await expect(numero("STG-7K4P")).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Toutes", exact: true }).click();
+    await page.getByPlaceholder("Numéro ou nom…").fill("aminata");
+    await expect(numero("STG-7K4P")).toBeVisible();
+    await expect(numero("STG-M3QX")).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Détail de la carte STG-7K4P" }).click();
+    await expect(page.getByText("Aminata Koné").filter({ visible: true }).first()).toBeVisible();
+    const pdf = page.getByRole("link", { name: "Télécharger le PDF" });
+    const reponse = await page.request.get((await pdf.getAttribute("href"))!);
+    expect(reponse.status()).toBe(200);
+    expect(reponse.headers()["content-type"]).toBe("application/pdf");
+  });
 });
