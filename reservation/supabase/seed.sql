@@ -101,3 +101,21 @@ insert into reservations (praticienne_id, prestation_id, nom, email, telephone, 
 -- ============================================================= Indisponibilité démo
 insert into indisponibilites (date_debut, date_fin, heure_debut, heure_fin) values
   (current_date + 10, current_date + 10, null, null);
+
+-- ================================================================ Cartes cadeaux démo
+-- Numéros fixes (alphabet sans 0/O ni 1/I/L) ; l'état est calculé par la vue
+-- cartes_cadeaux_etat : une valide achetée en ligne, une valide vendue au salon,
+-- une utilisée (Réservation liée), une expirée.
+insert into cartes_cadeaux (id, numero, prestation_id, soin_nom, duree_minutes, prix_centimes, acheteur_nom, acheteur_email, acheteur_telephone, beneficiaire_nom, offert_par, valable_jusqu_au, origine, stripe_checkout_session_id, created_at) values
+  ('00000000-0000-4000-8000-0000000000a1', 'STG-7K4P', '00000000-0000-4000-8000-000000000002', 'Head spa signature', 75, 7500,
+   'Mariam Koné', 'mariam.kone@mail.fr', '06 33 21 45 08', 'Aminata Koné', 'Mariam', current_date + 150, 'en_ligne', 'cs_test_demo_1', now() - interval '30 days'),
+  ('00000000-0000-4000-8000-0000000000a2', 'STG-M3QX', '00000000-0000-4000-8000-000000000003', 'Soin apaisant — cuir sensible', 45, 6000,
+   'Julien Petit', null, null, 'Camille Petit', 'Julien et les enfants', current_date + 170, 'salon', null, now() - interval '10 days'),
+  ('00000000-0000-4000-8000-0000000000a3', 'STG-R8HD', '00000000-0000-4000-8000-000000000001', 'Diagnostic du cuir chevelu', 60, 4000,
+   'Hélène Garnier', 'helene.garnier@mail.fr', null, 'Sarah Garnier', 'Maman', current_date + 90, 'en_ligne', 'cs_test_demo_3', now() - interval '90 days'),
+  ('00000000-0000-4000-8000-0000000000a4', 'STG-W2ZB', '00000000-0000-4000-8000-000000000004', 'Soin profond cheveux texturés', 90, 8500,
+   'Thomas Roux', 'thomas.roux@mail.fr', null, 'Inès Roux', 'Thomas', current_date - 5, 'en_ligne', 'cs_test_demo_4', now() - interval '6 months 5 days');
+
+-- Réservation réglée par la carte STG-R8HD (qui passe donc à « utilisée »).
+insert into reservations (praticienne_id, prestation_id, nom, email, telephone, jour, heure_debut, heure_fin, statut, prix_centimes, carte_cadeau_id) values
+  ('11111111-1111-4111-8111-111111111111', '00000000-0000-4000-8000-000000000001', 'Sarah Garnier', 'sarah.garnier@mail.fr', '06 58 20 14 77', current_date + 3, '10:00', '11:00', 'confirmee', 4000, '00000000-0000-4000-8000-0000000000a3');

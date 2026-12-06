@@ -32,6 +32,8 @@ export type Prestation = {
   cible: string;
   categorieId: string;
   miseEnAvant: boolean;
+  // Vendable en Carte cadeau (case cochée par défaut, voir CONTEXT.md : Offrable).
+  offrable: boolean;
   image: string;
 };
 
@@ -59,11 +61,12 @@ type Row = {
   cible: string;
   categorie_id: string;
   mise_en_avant: boolean;
+  offrable: boolean;
   image_url: string;
 };
 
 const COLONNES =
-  "id, nom, duree_minutes, prix_centimes, accroche, description, description_mobile, cible, categorie_id, mise_en_avant, image_url, variantes_prestations(id, nom, duree_minutes, prix_centimes)";
+  "id, nom, duree_minutes, prix_centimes, accroche, description, description_mobile, cible, categorie_id, mise_en_avant, offrable, image_url, variantes_prestations(id, nom, duree_minutes, prix_centimes)";
 
 function toVariante(row: VarianteRow): Variante {
   return {
@@ -96,6 +99,7 @@ function toPrestation(row: Row): Prestation {
     cible: row.cible,
     categorieId: row.categorie_id,
     miseEnAvant: row.mise_en_avant,
+    offrable: row.offrable,
     image: row.image_url,
   };
 }
