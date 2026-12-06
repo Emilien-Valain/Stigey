@@ -27,6 +27,22 @@ type ResaPourDuree = {
 // durée est figée par la carte (ADR-0011), on garde celle déjà réservée.
 // Sinon : durée actuelle de la Variante réservée (ou de la Prestation simple) ;
 // si elle n'existe plus (Variante désactivée), on garde la durée déjà réservée.
+// ADR-0011 : une Réservation réglée par Carte cadeau a lieu au plus tard à la
+// fin de validité de la carte. Pour aller au-delà, la praticienne prolonge
+// d'abord la carte.
+async function finValiditeCarte(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  carteId: string | null,
+): Promise<string | null> {
+  if (!carteId) return null;
+  const { data } = await supabase
+    .from("cartes_cadeaux")
+    .select("valable_jusqu_au")
+    .eq("id", carteId)
+    .single();
+  return data?.valable_jusqu_au ?? null;
+}
+
 async function dureeDuReport(
   supabase: Awaited<ReturnType<typeof createClient>>,
   resa: ResaPourDuree,
@@ -114,6 +130,15 @@ export async function reporterReservation(
 
   const ancienJour = existante.jour;
   const ancienneHeure = existante.heure_debut;
+
+  const finValidite = await finValiditeCarte(supabase, existante.carte_cadeau_id);
+  if (finValidite && jour > finValidite) {
+    return {
+      ok: false,
+      conflit: false,
+      erreur: `La carte cadeau est valable jusqu'au ${finValidite} : prolongez-la d'abord pour reporter après cette date.`,
+    };
+  }
   const duree = await dureeDuReport(supabase, existante);
   const heureFin = ajouterMinutes(heureDebut, duree);
 
@@ -198,6 +223,11 @@ export async function listerCreneauxPourReport(
   debut.setDate(debut.getDate() + 1);
   const fin = new Date(debut);
   fin.setDate(fin.getDate() + joursACouvrir);
+  const finValidite = await finValiditeCarte(supabase, resa.carte_cadeau_id);
+  if (finValidite && toISODate(fin) > finValidite) {
+    const [a, m, j] = finValidite.split("-").map(Number);
+    fin.setFullYear(a, m - 1, j);
+  }
 
   const [{ data: indispos }, { data: reservations }] = await Promise.all([
     supabase

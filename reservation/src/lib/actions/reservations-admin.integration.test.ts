@@ -38,6 +38,7 @@ let pg: Client;
 let categorieId: string;
 let prestationId: string;
 let carteId: string;
+let carteCourteId: string;
 
 beforeAll(async () => {
   pg = new Client({ connectionString: CONNECTION_STRING });
@@ -70,11 +71,21 @@ beforeAll(async () => {
     [prestationId],
   );
   carteId = carte.rows[0].id;
+  // Carte qui expire dans 3 jours : sert aux tests de fin de validité.
+  const courte = await pg.query(
+    `insert into cartes_cadeaux (prestation_id, soin_nom, duree_minutes, prix_centimes,
+       acheteur_nom, beneficiaire_nom, offert_par, valable_jusqu_au, origine)
+     values ($1, 'Head spa test report', 60, 6500, 'Paul Durand', 'Léa Durand', 'Paul',
+       (now() at time zone 'Europe/Paris')::date + 3, 'salon')
+     returning id, valable_jusqu_au::text`,
+    [prestationId],
+  );
+  carteCourteId = courte.rows[0].id;
 });
 
 afterAll(async () => {
   await pg.query(`delete from reservations where prestation_id = $1`, [prestationId]);
-  await pg.query(`delete from cartes_cadeaux where id = $1`, [carteId]);
+  await pg.query(`delete from cartes_cadeaux where id = any($1)`, [[carteId, carteCourteId]]);
   await pg.query(`delete from prestations where id = $1`, [prestationId]);
   await pg.query(`delete from categories_prestations where id = $1`, [categorieId]);
   await pg.end();
@@ -83,13 +94,19 @@ afterAll(async () => {
   await session?.auth.signOut({ scope: "local" });
 });
 
-async function reserver(jour: string, debut: string, fin: string, avecCarte: boolean): Promise<string> {
+async function reserver(
+  jour: string,
+  debut: string,
+  fin: string,
+  avecCarte: boolean,
+  carte: string = carteId,
+): Promise<string> {
   const { rows } = await pg.query(
     `insert into reservations
        (praticienne_id, prestation_id, nom, email, jour, heure_debut, heure_fin, carte_cadeau_id)
      values ($1, $2, 'Léa Durand', 'lea@test.fr', $3, $4, $5, $6)
      returning id`,
-    [PRATICIENNE_ID, prestationId, jour, debut, fin, avecCarte ? carteId : null],
+    [PRATICIENNE_ID, prestationId, jour, debut, fin, avecCarte ? carte : null],
   );
   return rows[0].id as string;
 }
@@ -153,5 +170,39 @@ describe("listerCreneauxPourReport", () => {
     expect(creneauxCarte.filter(depasse(90))).toEqual([]);
     // ... alors qu'une Réservation de 60 min a des Créneaux en fin de journée.
     expect(creneauxOrdinaires.filter(depasse(90)).length).toBeGreaterThan(0);
+  });
+});
+
+describe("fin de validité de la carte (ADR-0011)", () => {
+  async function finCourte(): Promise<string> {
+    const { rows } = await pg.query(`select valable_jusqu_au::text as d from cartes_cadeaux where id = $1`, [
+      carteCourteId,
+    ]);
+    return rows[0].d as string;
+  }
+
+  it("reporterReservation refuse un jour après la fin de validité", async () => {
+    const fin = await finCourte();
+    const id = await reserver(fin, "05:00", "06:00", true, carteCourteId);
+    try {
+      const resultat = await reporterReservation(id, "2098-07-09", "14:00");
+      expect(resultat).toMatchObject({ ok: false, conflit: false });
+      expect(await pg.query(`select jour::text from reservations where id = $1`, [id])).toMatchObject({
+        rows: [{ jour: fin }],
+      });
+    } finally {
+      await annuler(id);
+    }
+  });
+
+  it("listerCreneauxPourReport ne propose rien après la fin de validité", async () => {
+    const fin = await finCourte();
+    const id = await reserver(fin, "06:00", "07:00", true, carteCourteId);
+    try {
+      const creneaux = await listerCreneauxPourReport(id, 14, 1000);
+      expect(creneaux.filter((c) => c.jour > fin)).toEqual([]);
+    } finally {
+      await annuler(id);
+    }
   });
 });
