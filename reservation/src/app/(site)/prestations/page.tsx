@@ -133,6 +133,18 @@ export default async function PrestationsPage() {
                     >
                       Réserver ce soin
                     </Link>
+                    {p.offrable && (
+                      <Link
+                        href={`/carte-cadeau?prestation=${p.id}`}
+                        className={`mt-2 block rounded-full border py-3 text-center font-sans text-[10.5px] font-bold tracking-[0.16em] text-coffee uppercase transition-colors duration-200 active:scale-[0.97] ${
+                          p.miseEnAvant
+                            ? "border-coffee/25 hover:border-coffee/50 hover:bg-ivory/40"
+                            : "border-coffee/[.16] hover:border-coffee/40 hover:bg-coffee/5"
+                        }`}
+                      >
+                        Offrir ce soin
+                      </Link>
+                    )}
                   </div>
                 </div>
               ))}

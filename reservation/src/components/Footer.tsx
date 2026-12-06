@@ -50,6 +50,12 @@ export default function Footer() {
               Les soins
             </Link>
             <Link
+              href="/carte-cadeau"
+              className="text-[13.5px] text-[#f3d4cf] transition-colors duration-200 hover:text-ivory"
+            >
+              Carte cadeau
+            </Link>
+            <Link
               href="/a-propos"
               className="text-[13.5px] text-[#f3d4cf] transition-colors duration-200 hover:text-ivory"
             >
@@ -72,6 +78,12 @@ export default function Footer() {
               className="text-[13.5px] text-[#f3d4cf] transition-colors duration-200 hover:text-ivory"
             >
               Mentions légales
+            </Link>
+            <Link
+              href="/cgv-cartes-cadeaux"
+              className="text-[13.5px] text-[#f3d4cf] transition-colors duration-200 hover:text-ivory"
+            >
+              CGV cartes cadeaux
             </Link>
             <Link
               href="/confidentialite"

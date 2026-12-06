@@ -1,0 +1,414 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import type { Categorie, Prestation } from "@/lib/data/prestations";
+import { grouperParCategorie, tarifDe } from "@/lib/catalogue";
+import { demarrerAchatCarteCadeau } from "@/lib/actions/cartes-cadeaux-publiques";
+import { emailValide } from "@/lib/validation";
+import { dureeLabel, libelleSoin, prixLabel } from "@/lib/format";
+
+const TELEPHONE_SALON = "06 65 13 95 69";
+const TELEPHONE_SALON_LIEN = "tel:+33665139569";
+
+const LABEL =
+  "block font-sans text-[10px] font-bold tracking-[0.16em] text-clay uppercase";
+const CHAMP =
+  "mt-1.5 w-full rounded-2xl border-[1.5px] bg-white px-3.5 py-3.5 font-sans text-[15px] text-coffee transition-colors duration-200 placeholder:text-latte focus:outline-none md:mt-2";
+const TITRE_SECTION = "font-serif text-[26px] leading-[1.15] font-normal md:text-[32px]";
+
+// Formulaire d'achat d'une Carte cadeau (ADR-0011). Le prix affiché n'est
+// qu'indicatif : l'action le relit en base avant de créer le paiement.
+export default function FormulaireCarteCadeau({
+  categories,
+  prestations,
+  prestationInitialeId,
+  rediriger = (url) => window.location.assign(url),
+}: {
+  categories: Categorie[];
+  // Déjà filtrées : seulement les Prestations offrables.
+  prestations: Prestation[];
+  // ?prestation=<id> : un id inconnu ou non offrable est ignoré.
+  prestationInitialeId?: string;
+  // Redirection vers la page de paiement Stripe (remplaçable en test).
+  rediriger?: (url: string) => void;
+}) {
+  const initiale = prestations.find((p) => p.id === prestationInitialeId);
+  const [prestationId, setPrestationId] = useState<string | null>(initiale?.id ?? null);
+  // Choix obligatoire pour une Prestation à variantes (voir CONTEXT.md : Variante).
+  const [varianteId, setVarianteId] = useState<string | null>(null);
+  const [acheteurNom, setAcheteurNom] = useState("");
+  const [acheteurEmail, setAcheteurEmail] = useState("");
+  const [acheteurTelephone, setAcheteurTelephone] = useState("");
+  const [beneficiaireNom, setBeneficiaireNom] = useState("");
+  // « Offert par » suit le nom de l'acheteur tant qu'il n'a pas été modifié.
+  const [offertParSaisi, setOffertParSaisi] = useState<string | null>(null);
+  const [cgvAcceptees, setCgvAcceptees] = useState(false);
+  const [erreurs, setErreurs] = useState<string[]>([]);
+  const [envoi, setEnvoi] = useState(false);
+
+  const offertPar = offertParSaisi ?? acheteurNom;
+  const prestation = prestations.find((p) => p.id === prestationId);
+  const variante = prestation?.variantes.find((v) => v.id === varianteId);
+  const tarif = prestation ? tarifDe(prestation, varianteId) : undefined;
+  const groupes = grouperParCategorie(categories, prestations, { masquerVides: true });
+  const emailInvalide = acheteurEmail.trim().length > 0 && !emailValide(acheteurEmail);
+
+  function problemes(): string[] {
+    const liste: string[] = [];
+    if (!prestation) liste.push("Choisissez le soin à offrir.");
+    else if (!tarif) liste.push(`Choisissez l'option de « ${prestation.nom} ».`);
+    if (!acheteurNom.trim()) liste.push("Indiquez votre nom.");
+    if (!acheteurEmail.trim()) liste.push("Indiquez votre e-mail : la carte y sera envoyée.");
+    else if (!emailValide(acheteurEmail)) liste.push("Votre e-mail ne semble pas valide.");
+    if (!beneficiaireNom.trim()) liste.push("Indiquez le nom de la personne à qui vous l'offrez.");
+    if (!offertPar.trim()) liste.push("Indiquez le nom à faire figurer après « offert par ».");
+    if (!cgvAcceptees) liste.push("Acceptez les conditions de vente des cartes cadeaux.");
+    return liste;
+  }
+
+  async function payer(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (envoi) return;
+    const liste = problemes();
+    setErreurs(liste);
+    if (liste.length > 0 || !prestation) return;
+
+    setEnvoi(true);
+    try {
+      const resultat = await demarrerAchatCarteCadeau({
+        prestationId: prestation.id,
+        varianteId: variante?.id ?? null,
+        acheteurNom: acheteurNom.trim(),
+        acheteurEmail: acheteurEmail.trim(),
+        acheteurTelephone: acheteurTelephone.trim() || null,
+        beneficiaireNom: beneficiaireNom.trim(),
+        offertPar: offertPar.trim(),
+        cgvAcceptees,
+      });
+      if ("url" in resultat) {
+        // Le bouton reste en « Redirection… » pendant le chargement de Stripe.
+        rediriger(resultat.url);
+        return;
+      }
+      setErreurs([resultat.erreur]);
+    } catch {
+      setErreurs([
+        `Le paiement n'a pas pu démarrer. Réessayez dans un instant, ou appelez le salon au ${TELEPHONE_SALON}.`,
+      ]);
+    }
+    setEnvoi(false);
+  }
+
+  function choisirPrestation(p: Prestation) {
+    setPrestationId(p.id);
+    setVarianteId(null);
+  }
+
+  return (
+    <form
+      noValidate
+      onSubmit={payer}
+      className="px-5 py-[30px] md:grid md:grid-cols-[1.35fr_1fr] md:items-start md:gap-11 md:px-12 md:py-[58px]"
+    >
+      <div>
+        <fieldset>
+          <legend className={TITRE_SECTION}>Le soin à offrir</legend>
+          {groupes.length === 0 && (
+            <p className="mt-4 text-[14px] leading-[1.65] text-clay">
+              Aucun soin n&apos;est proposé en carte cadeau pour le moment. Appelez le salon au{" "}
+              <a href={TELEPHONE_SALON_LIEN} className="font-bold whitespace-nowrap underline">
+                {TELEPHONE_SALON}
+              </a>
+              .
+            </p>
+          )}
+          {groupes.map(({ categorie, prestations: soins }) => {
+            const choisieIci = soins.find((p) => p.id === prestationId);
+            return (
+              <div key={categorie.id} className="mt-[22px] md:mt-[26px]">
+                {groupes.length > 1 && (
+                  <h3 className="mb-3 font-sans text-[10.5px] font-bold tracking-[0.18em] text-brownred uppercase">
+                    {categorie.nom}
+                  </h3>
+                )}
+                <div className="grid grid-cols-1 gap-[11px] md:grid-cols-2 md:gap-3.5">
+                  {soins.map((p) => (
+                    <CarteChoix
+                      key={p.id}
+                      name="prestation"
+                      checked={prestationId === p.id}
+                      onChange={() => choisirPrestation(p)}
+                      titre={p.nom}
+                      duree={p.duree}
+                      prix={p.prix}
+                      accroche={p.accroche}
+                    />
+                  ))}
+                </div>
+                {choisieIci && choisieIci.variantes.length > 0 && (
+                  <fieldset className="mt-4 rounded-[22px] bg-cottonrose/30 p-[18px] md:mt-5 md:p-5">
+                    <legend className="sr-only">Option de {choisieIci.nom}</legend>
+                    <p aria-hidden className="font-serif text-xl leading-[1.2] md:text-[22px]">
+                      Quelle option de « {choisieIci.nom} » ?
+                    </p>
+                    <p className="mt-1.5 text-[13px] leading-[1.6] text-clay">
+                      La carte désigne une option précise : la durée et le prix en dépendent.
+                    </p>
+                    <div className="mt-3.5 grid grid-cols-1 gap-2.5 md:grid-cols-2">
+                      {choisieIci.variantes.map((v) => (
+                        <CarteChoix
+                          key={v.id}
+                          name="variante"
+                          checked={varianteId === v.id}
+                          onChange={() => setVarianteId(v.id)}
+                          titre={v.nom}
+                          duree={v.duree}
+                          prix={v.prix}
+                          compacte
+                        />
+                      ))}
+                    </div>
+                  </fieldset>
+                )}
+              </div>
+            );
+          })}
+        </fieldset>
+
+        <fieldset className="mt-10 md:mt-14">
+          <legend className={TITRE_SECTION}>Vos coordonnées</legend>
+          <p className="mt-2 text-[13.5px] leading-[1.6] text-clay md:text-[14.5px]">
+            La carte cadeau vous est envoyée par e-mail, à imprimer ou à transférer.
+          </p>
+          <div className="mt-5 flex flex-col gap-3 md:grid md:grid-cols-2 md:gap-3.5">
+            <label className="block">
+              <span className={LABEL}>Prénom et nom</span>
+              <input
+                type="text"
+                name="acheteurNom"
+                autoComplete="name"
+                value={acheteurNom}
+                onChange={(e) => setAcheteurNom(e.target.value)}
+                placeholder="Awa Diallo"
+                className={`${CHAMP} border-coffee/[.14] focus:border-brownred/50`}
+              />
+            </label>
+            <label className="block">
+              <span className={LABEL}>E-mail</span>
+              <input
+                type="email"
+                name="acheteurEmail"
+                autoComplete="email"
+                value={acheteurEmail}
+                onChange={(e) => setAcheteurEmail(e.target.value)}
+                placeholder="awa@exemple.fr"
+                aria-invalid={emailInvalide}
+                className={`${CHAMP} ${
+                  emailInvalide
+                    ? "border-brownred/60 focus:border-brownred"
+                    : "border-coffee/[.14] focus:border-brownred/50"
+                }`}
+              />
+              {emailInvalide && (
+                <span className="mt-1.5 block text-[11.5px] text-brownred">
+                  Cet e-mail ne semble pas valide.
+                </span>
+              )}
+            </label>
+            <label className="block md:col-span-2">
+              <span className={LABEL}>
+                Téléphone{" "}
+                <span className="font-normal tracking-normal normal-case">(facultatif)</span>
+              </span>
+              <input
+                type="tel"
+                name="acheteurTelephone"
+                autoComplete="tel"
+                value={acheteurTelephone}
+                onChange={(e) => setAcheteurTelephone(e.target.value)}
+                placeholder="06 12 34 56 78"
+                className={`${CHAMP} border-coffee/[.14] focus:border-brownred/50`}
+              />
+            </label>
+          </div>
+        </fieldset>
+
+        <fieldset className="mt-10 md:mt-14">
+          <legend className={TITRE_SECTION}>Ce qui figure sur la carte</legend>
+          <div className="mt-5 flex flex-col gap-3 md:grid md:grid-cols-2 md:gap-3.5">
+            <label className="block">
+              <span className={LABEL}>Pour</span>
+              <input
+                type="text"
+                name="beneficiaireNom"
+                value={beneficiaireNom}
+                onChange={(e) => setBeneficiaireNom(e.target.value)}
+                placeholder="Nom de la personne qui reçoit le soin"
+                className={`${CHAMP} border-coffee/[.14] focus:border-brownred/50`}
+              />
+            </label>
+            <label className="block">
+              <span className={LABEL}>Offert par</span>
+              <input
+                type="text"
+                name="offertPar"
+                value={offertPar}
+                onChange={(e) => setOffertParSaisi(e.target.value)}
+                placeholder="Votre nom, ou « Toute la famille »"
+                className={`${CHAMP} border-coffee/[.14] focus:border-brownred/50`}
+              />
+            </label>
+          </div>
+        </fieldset>
+
+        <label className="mt-6 flex cursor-pointer items-start gap-2.5 md:mt-8 md:max-w-[560px] md:gap-3">
+          <input
+            type="checkbox"
+            name="cgvAcceptees"
+            checked={cgvAcceptees}
+            onChange={(e) => setCgvAcceptees(e.target.checked)}
+            className="mt-0.5 h-[20px] w-[20px] shrink-0 cursor-pointer accent-brownred"
+          />
+          <span className="text-[13px] leading-[1.6] text-clay">
+            J&apos;ai lu et j&apos;accepte les{" "}
+            <Link
+              href="/cgv-cartes-cadeaux"
+              target="_blank"
+              className="font-bold text-coffee underline underline-offset-2"
+            >
+              conditions de vente des cartes cadeaux
+            </Link>
+            .
+          </span>
+        </label>
+      </div>
+
+      <aside className="mt-8 rounded-3xl bg-white p-5 md:sticky md:top-24 md:mt-0 md:rounded-[30px] md:p-[30px]">
+        <h2 className="font-sans text-[10px] font-bold tracking-[0.2em] text-brownred uppercase">
+          Votre carte cadeau
+        </h2>
+        <div className="mt-2.5 font-serif text-xl leading-[1.2] md:mt-3.5 md:text-[26px]">
+          {prestation ? libelleSoin(prestation.nom, variante?.nom) : "Soin à choisir"}
+        </div>
+        {tarif && (
+          <div className="mt-1.5 flex items-center gap-2 font-sans text-[11px] font-bold tracking-[0.14em] text-brownred uppercase md:mt-2">
+            <span>{dureeLabel(tarif.dureeMinutes)}</span>
+            <span className="h-[3px] w-[3px] rounded-full bg-sunflower" />
+            <span>{prixLabel(tarif.prixCentimes)}</span>
+          </div>
+        )}
+
+        <ul className="mt-4 flex flex-col gap-2.5 border-t border-coffee/10 pt-4 text-[13px] leading-[1.55] text-clay md:mt-[18px]">
+          <li>
+            <b className="text-coffee">Valable 6 mois</b> à partir de l&apos;achat.
+          </li>
+          <li>
+            <b className="text-coffee">Envoyée par e-mail</b> à vous, en PDF, dès le paiement
+            reçu.
+          </li>
+          <li>
+            <b className="text-coffee">Rendez-vous par téléphone</b> : la personne qui la reçoit
+            appelle le salon au{" "}
+            <a href={TELEPHONE_SALON_LIEN} className="whitespace-nowrap underline">
+              {TELEPHONE_SALON}
+            </a>
+            .
+          </li>
+        </ul>
+
+        <button
+          type="submit"
+          disabled={envoi}
+          className="mt-5 w-full rounded-full bg-brownred py-4 font-sans text-sm font-bold tracking-[0.04em] text-ivory transition-all duration-200 hover:brightness-110 hover:shadow-[0_10px_24px_-12px_rgba(153,38,43,0.55)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coffee active:scale-[0.98] disabled:cursor-wait disabled:opacity-70 md:mt-6"
+        >
+          {envoi ? "Redirection vers le paiement…" : tarif ? `Payer ${prixLabel(tarif.prixCentimes)}` : "Payer"}
+        </button>
+
+        <div aria-live="polite">
+          {erreurs.length > 0 && (
+            <div
+              role="alert"
+              className="mt-4 rounded-2xl border border-brownred/20 bg-cottonrose/30 px-4 py-3 text-[12.5px] leading-[1.6] text-[#5c1a18]"
+            >
+              {erreurs.length === 1 ? (
+                <p>{erreurs[0]}</p>
+              ) : (
+                <ul className="flex list-disc flex-col gap-1 pl-4">
+                  {erreurs.map((e) => (
+                    <li key={e}>{e}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+        </div>
+
+        <p className="mt-4 text-[11.5px] leading-[1.6] text-clay">
+          Paiement sécurisé par Stripe. Rétractation possible pendant 14 jours si la carte
+          n&apos;a pas été utilisée.
+        </p>
+      </aside>
+    </form>
+  );
+}
+
+// Carte de choix (soin ou option) : un vrai bouton radio, masqué visuellement,
+// pour le clavier et les lecteurs d'écran.
+function CarteChoix({
+  name,
+  checked,
+  onChange,
+  titre,
+  duree,
+  prix,
+  accroche,
+  compacte = false,
+}: {
+  name: string;
+  checked: boolean;
+  onChange: () => void;
+  titre: string;
+  duree: string;
+  prix: string;
+  accroche?: string;
+  compacte?: boolean;
+}) {
+  return (
+    <label
+      className={`block cursor-pointer rounded-[22px] border-2 transition-all duration-200 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-coffee ${
+        compacte ? "p-4" : "p-[18px] md:p-5"
+      } ${
+        checked
+          ? "border-brownred bg-cottonrose"
+          : "border-transparent bg-white hover:-translate-y-0.5 hover:border-brownred/25 hover:bg-cottonrose/25 hover:shadow-[0_10px_24px_-14px_rgba(32,10,9,0.35)]"
+      }`}
+    >
+      <input
+        type="radio"
+        name={name}
+        checked={checked}
+        onChange={onChange}
+        aria-label={titre}
+        className="sr-only"
+      />
+      <span
+        className={`block font-serif leading-[1.2] font-medium ${
+          compacte ? "text-lg md:text-xl" : "text-xl md:text-[22px]"
+        }`}
+      >
+        {titre}
+      </span>
+      <span className="mt-[7px] flex items-center gap-2 font-sans text-[11px] font-bold tracking-[0.14em] text-brownred uppercase">
+        <span>{duree}</span>
+        <span className="h-[3px] w-[3px] rounded-full bg-sunflower" />
+        <span>{prix}</span>
+      </span>
+      {accroche && (
+        <span className="mt-2 block text-[12.5px] text-clay md:mt-2.5 md:text-[13px]">
+          {accroche}
+        </span>
+      )}
+    </label>
+  );
+}
