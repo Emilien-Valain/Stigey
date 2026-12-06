@@ -16,6 +16,14 @@ et la section de la tâche suffit.
   marquées **TDD strict** : test d'intégration écrit avant le code, contre le
   Postgres local (`npm run db:test:start`), jamais de mock de la base.
 - Avant de rendre la main : `npm run typecheck && npm run lint && npm test` au vert.
+- Mise en place du worktree : il peut partir d'un vieux commit. Faire d'abord
+  `git merge --ff-only main`. Puis, dans `reservation/` : liens symboliques vers
+  `/home/richard/Projects/Stigey/reservation/node_modules` et `.tools-venv` (le hook
+  semgrep en a besoin), copie de `.env.local` (jamais commitée), `npx next typegen`.
+- Base locale partagée (Supabase déjà démarrée) : ne jamais lancer `supabase db
+  reset` ni `supabase stop` ; appliquer une nouvelle migration avec
+  `npx supabase migration up`. Les tests doivent créer leurs propres données et ne
+  pas dépendre de l'absence de données des autres.
 - Ne toucher **que** les fichiers listés dans la tâche (plus ses tests). Un besoin
   hors liste : le signaler dans le rapport, ne pas le faire.
 - Commit sur sa branche, message en français au format du dépôt
@@ -224,7 +232,7 @@ avec un client Resend simulé.
 
 ## T3 — Paiement Stripe (vague 2) · dépend de T1, T2, T4
 
-**Fichiers** : `src/lib/stripe.ts`, `src/lib/actions/cartes-cadeaux-publiques.ts`
+**Fichiers** : `supabase/migrations/0007_carte_envoyee.sql`, `src/lib/stripe.ts`, `src/lib/actions/cartes-cadeaux-publiques.ts`
 (remplacer le stub de T0), `src/app/api/stripe/webhook/route.ts`,
 `.env.local.example`, tests.
 
@@ -247,9 +255,14 @@ Charger d'abord le skill `stripe:stripe-best-practices`.
 3. Webhook : vérifier la signature (corps brut). Sur `checkout.session.completed`
    avec `payment_status = "paid"` : appeler `enregistrer_carte_payee` (client
    service role), puis générer le PDF, `envoyerCarteCadeau` et
-   `envoyerNotificationCarteVendue`. Envoyer les emails **seulement** si la carte
-   vient d'être créée (pas lors d'une relivraison du webhook). Répondre 200 vite ;
-   400 si la signature est invalide.
+   `envoyerNotificationCarteVendue`. Envoyer les emails **une seule fois** :
+   migration `0007_carte_envoyee.sql` qui ajoute `cartes_cadeaux.carte_envoyee_le
+   timestamptz` ; le webhook « réserve » l'envoi par un `update ... set
+   carte_envoyee_le = now() where id = $1 and carte_envoyee_le is null returning id`
+   atomique, et n'envoie que s'il a obtenu la ligne. Appliquer la migration avec
+   `npx supabase migration up` (jamais `db reset` : la base locale est partagée
+   avec les autres tâches en cours). Répondre 200 vite ; 400 si la signature est
+   invalide.
 
 **Tests** : webhook avec un événement signé localement
 (`stripe.webhooks.generateTestHeaderString`) contre la base locale : la carte est
@@ -341,7 +354,7 @@ refusé si la carte est utilisée) contre la base locale ; un test e2e minimal d
 
 ## T8 — Réservation depuis une carte (vague 3) · TDD strict · dépend de T1, T4, T7
 
-**Fichiers** : migration `0007_reservation_depuis_carte.sql`,
+**Fichiers** : migration `0008_reservation_depuis_carte.sql`,
 `src/lib/actions/cartes-cadeaux-admin.ts` (ajout),
 `src/app/admin/(app)/cartes-cadeaux/` (le bouton à l'emplacement laissé par T7),
 `src/lib/data/reservations.ts` et `src/app/admin/(app)/reservations/ReservationsClient.tsx`
