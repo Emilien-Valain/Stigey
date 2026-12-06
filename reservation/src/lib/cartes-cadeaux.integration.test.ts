@@ -413,12 +413,14 @@ describe("vue cartes_cadeaux_etat : état calculé", () => {
   it("remboursee prime sur tout le reste", async () => {
     const prestation = await enregistrerPrestation(await creerCategorie());
     const carte = await enregistrerPayee(prestation);
-    await reserverAvecCarte(prestation, carte.id);
-
+    // Remboursée d'abord : depuis 0008, une carte liée à une Réservation
+    // active ne peut plus passer à remboursée. La Réservation est insérée en
+    // direct (creer_reservation_depuis_carte la refuserait).
     await client.query(
       `update cartes_cadeaux set remboursee = true, valable_jusqu_au = current_date - 30 where id = $1`,
       [carte.id],
     );
+    await reserverAvecCarte(prestation, carte.id);
 
     expect((await etat(carte.id)).etat).toBe("remboursee");
   });

@@ -32,10 +32,31 @@ vi.mock("@/lib/notify/carte-cadeau-emails", async (original) => ({
   ...(await original<typeof import("@/lib/notify/carte-cadeau-emails")>()),
   envoyerCarteCadeau: vi.fn(async () => {}),
 }));
+vi.mock("@/lib/notify/reservation-emails", async (original) => ({
+  ...(await original<typeof import("@/lib/notify/reservation-emails")>()),
+  envoyerConfirmation: vi.fn(async () => {}),
+  envoyerNotificationPraticienne: vi.fn(async () => {}),
+}));
+// Lecture réelle ; un test la remplace une fois pour simuler une lecture
+// périmée (course entre la vérification de l'action et l'update).
+vi.mock("@/lib/data/cartes-cadeaux", async (original) => {
+  const reel = await original<typeof import("@/lib/data/cartes-cadeaux")>();
+  return { ...reel, getCarteCadeau: vi.fn(reel.getCarteCadeau) };
+});
 
 const { envoyerCarteCadeau } = await import("@/lib/notify/carte-cadeau-emails");
-const { marquerCarteRemboursee, prolongerCarte, renvoyerEmailCarte, vendreCarteAuSalon } =
-  await import("./cartes-cadeaux-admin");
+const { envoyerConfirmation, envoyerNotificationPraticienne } = await import(
+  "@/lib/notify/reservation-emails"
+);
+const { getCarteCadeau } = await import("@/lib/data/cartes-cadeaux");
+const {
+  creerReservationDepuisCarte,
+  listerCreneauxPourCarte,
+  marquerCarteRemboursee,
+  prolongerCarte,
+  renvoyerEmailCarte,
+  vendreCarteAuSalon,
+} = await import("./cartes-cadeaux-admin");
 
 let pg: Client;
 let categorieId: string;
@@ -74,6 +95,7 @@ afterAll(async () => {
     await pg.query(`delete from reservations where carte_cadeau_id = any($1)`, [cartesCreees]);
     await pg.query(`delete from cartes_cadeaux where id = any($1)`, [cartesCreees]);
   }
+  await pg.query(`delete from reservations where prestation_id = $1`, [prestationId]);
   await pg.query(`delete from cartes_cadeaux where prestation_id = $1`, [prestationId]);
   await pg.query(`delete from prestations where id = $1`, [prestationId]);
   await pg.query(`delete from categories_prestations where id = $1`, [categorieId]);
@@ -83,6 +105,8 @@ afterAll(async () => {
 
 beforeEach(() => {
   vi.mocked(envoyerCarteCadeau).mockClear();
+  vi.mocked(envoyerConfirmation).mockClear();
+  vi.mocked(envoyerNotificationPraticienne).mockClear();
 });
 
 // Carte vendue au salon, valable jusqu'à `valableJusquAu` (date SQL).
@@ -184,6 +208,17 @@ describe("marquerCarteRemboursee", () => {
     expect(await lireCarte(id)).toMatchObject({ remboursee: false, etat: "utilisee" });
   });
 
+  it("traduit le refus de la base quand la carte a servi entre la lecture et l'update", async () => {
+    const id = await creerCarte();
+    const lue = await getCarteCadeau(id);
+    await utiliser(id);
+    // L'action lit une carte encore valide (lecture faite avant la Réservation).
+    vi.mocked(getCarteCadeau).mockResolvedValueOnce(lue);
+
+    expect((await marquerCarteRemboursee(id)).error).toMatch(/déjà servi/);
+    expect(await lireCarte(id)).toMatchObject({ remboursee: false, etat: "utilisee" });
+  });
+
   it("une carte remboursée ne se prolonge plus", async () => {
     const id = await creerCarte();
     await marquerCarteRemboursee(id);
@@ -251,6 +286,131 @@ describe("vendreCarteAuSalon", () => {
   });
 });
 
+// Jours ouverts du seed (mardi 10 h – 19 h), en 2098 : réservés à ce fichier.
+const MARDI = "2098-06-03";
+const MERCREDI = "2098-06-04";
+const JEUDI = "2098-06-05";
+const LUNDI_FERME = "2098-06-02";
+
+async function carteFuture(fin = "date '2098-12-31'"): Promise<string> {
+  const id = await creerCarte({ valableJusquAu: fin });
+  // La carte porte 90 min, la Prestation 60 : seule la durée de la carte compte.
+  await pg.query(`update cartes_cadeaux set duree_minutes = 90, prix_centimes = 8000 where id = $1`, [id]);
+  return id;
+}
+
+describe("listerCreneauxPourCarte", () => {
+  it("calcule les Créneaux libres du jour avec la durée de la carte", async () => {
+    const id = await carteFuture();
+    await pg.query(
+      `insert into reservations (praticienne_id, prestation_id, nom, email, jour, heure_debut, heure_fin)
+       values ($1, $2, 'Autre', 'autre@test.fr', $3, '12:00', '13:00')`,
+      [PRATICIENNE_ID, prestationId, MARDI],
+    );
+
+    const { heures, error } = await listerCreneauxPourCarte(id, MARDI);
+
+    expect(error).toBeUndefined();
+    expect(heures).toContain("10:00");
+    expect(heures).toContain("17:30"); // 17 h 30 + 90 min = 19 h, fermeture
+    expect(heures).not.toContain("18:00");
+    expect(heures).not.toContain("11:00"); // 11 h – 12 h 30 chevauche 12 h – 13 h
+  });
+
+  it("ne propose rien un jour fermé", async () => {
+    const id = await carteFuture();
+    expect((await listerCreneauxPourCarte(id, LUNDI_FERME)).heures).toEqual([]);
+  });
+
+  it("refuse un jour au-delà de la fin de validité", async () => {
+    const id = await carteFuture("date '2098-06-03'");
+    expect((await listerCreneauxPourCarte(id, MARDI)).heures).not.toEqual([]);
+    expect((await listerCreneauxPourCarte(id, MERCREDI)).error).toMatch(/au plus tard/);
+  });
+
+  it("refuse un jour passé ou une date invalide", async () => {
+    const id = await carteFuture();
+    expect((await listerCreneauxPourCarte(id, "2020-01-07")).error).toMatch(/passé/);
+    expect((await listerCreneauxPourCarte(id, "2098-02-31")).error).toBe("Date invalide.");
+  });
+});
+
+describe("creerReservationDepuisCarte", () => {
+  const coordonnees = { nom: "Léa Durand", email: "lea@test.fr", telephone: "06 11 22 33 44" };
+
+  it("crée la Réservation, la carte passe à utilisée, la confirmation mentionne la carte", async () => {
+    const id = await carteFuture();
+    const { rows: carte } = await pg.query(`select numero from cartes_cadeaux where id = $1`, [id]);
+
+    const resultat = await creerReservationDepuisCarte({ carteId: id, jour: MERCREDI, heure: "10:00", ...coordonnees });
+
+    expect(resultat).toEqual({});
+    expect((await lireCarte(id)).etat).toBe("utilisee");
+    const { rows } = await pg.query(
+      `select heure_fin, prix_centimes, praticienne_id from reservations where carte_cadeau_id = $1`,
+      [id],
+    );
+    expect(rows[0]).toEqual({ heure_fin: "11:30:00", prix_centimes: 8000, praticienne_id: PRATICIENNE_ID });
+
+    expect(envoyerConfirmation).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(envoyerConfirmation).mock.calls[0][0]).toMatchObject({
+      carteCadeauNumero: carte[0].numero,
+      prestationNom: "Head spa test actions",
+      email: "lea@test.fr",
+      jour: MERCREDI,
+      heureDebut: "10:00:00",
+      heureFin: "11:30:00",
+    });
+    expect(envoyerNotificationPraticienne).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(envoyerNotificationPraticienne).mock.calls[0][0]).toMatchObject({
+      carteCadeauNumero: carte[0].numero,
+    });
+  });
+
+  it("signale un Créneau pris entre-temps (conflit, ADR-0001)", async () => {
+    const id = await carteFuture();
+    await pg.query(
+      `insert into reservations (praticienne_id, prestation_id, nom, email, jour, heure_debut, heure_fin)
+       values ($1, $2, 'Autre', 'autre@test.fr', $3, '15:00', '16:00')`,
+      [PRATICIENNE_ID, prestationId, JEUDI],
+    );
+
+    const resultat = await creerReservationDepuisCarte({ carteId: id, jour: JEUDI, heure: "14:00", ...coordonnees });
+
+    expect(resultat.conflit).toBe(true);
+    expect((await lireCarte(id)).etat).toBe("valide");
+    expect(envoyerConfirmation).not.toHaveBeenCalled();
+  });
+
+  it("refuse une date au-delà de la fin de validité", async () => {
+    const id = await carteFuture("date '2098-06-03'");
+    const resultat = await creerReservationDepuisCarte({ carteId: id, jour: MERCREDI, heure: "16:00", ...coordonnees });
+    expect(resultat.error).toMatch(/au plus tard/);
+    expect((await lireCarte(id)).etat).toBe("valide");
+  });
+
+  it("refuse une carte déjà utilisée", async () => {
+    const id = await carteFuture();
+    await utiliser(id);
+    const resultat = await creerReservationDepuisCarte({ carteId: id, jour: JEUDI, heure: "10:00", ...coordonnees });
+    expect(resultat.error).toMatch(/n'est plus utilisable/);
+  });
+
+  it("exige un email valide et un nom", async () => {
+    const id = await carteFuture();
+    expect(
+      (await creerReservationDepuisCarte({ carteId: id, jour: JEUDI, heure: "10:00", ...coordonnees, email: "" })).error,
+    ).toMatch(/email/i);
+    expect(
+      (await creerReservationDepuisCarte({ carteId: id, jour: JEUDI, heure: "10:00", ...coordonnees, nom: " " })).error,
+    ).toMatch(/nom/i);
+    expect(
+      (await creerReservationDepuisCarte({ carteId: id, jour: JEUDI, heure: "25:00", ...coordonnees })).error,
+    ).toMatch(/créneau/i);
+    expect((await lireCarte(id)).etat).toBe("valide");
+  });
+});
+
 describe("sans session", () => {
   it("toute action est refusée", async () => {
     const id = await creerCarte();
@@ -263,6 +423,11 @@ describe("sans session", () => {
     try {
       expect((await marquerCarteRemboursee(id)).error).toMatch(/session/);
       expect((await prolongerCarte(id, "2099-01-01")).error).toMatch(/session/);
+      expect((await listerCreneauxPourCarte(id, MARDI)).error).toMatch(/session/);
+      expect(
+        (await creerReservationDepuisCarte({ carteId: id, jour: MARDI, heure: "10:00", nom: "A", email: "a@b.fr" }))
+          .error,
+      ).toMatch(/session/);
     } finally {
       session = connectee;
     }

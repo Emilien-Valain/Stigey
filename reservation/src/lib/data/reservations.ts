@@ -17,6 +17,8 @@ export type ReservationAvecPrestation = {
   dureeLabel: string;
   // Instantané pris à la réservation ; null pour les plus anciennes.
   prixCentimes: number | null;
+  // Réservation réglée par une Carte cadeau (ADR-0011) : son numéro, sinon null.
+  carteCadeauNumero: string | null;
 };
 
 type Row = {
@@ -31,10 +33,11 @@ type Row = {
   variante_nom: string | null;
   prix_centimes: number | null;
   prestations: { nom: string } | null;
+  cartes_cadeaux: { numero: string } | null;
 };
 
 const SELECT =
-  "id, jour, heure_debut, heure_fin, nom, email, telephone, statut, variante_nom, prix_centimes, prestations(nom)";
+  "id, jour, heure_debut, heure_fin, nom, email, telephone, statut, variante_nom, prix_centimes, prestations(nom), cartes_cadeaux(numero)";
 
 function toReservation(row: Row): ReservationAvecPrestation {
   return {
@@ -51,6 +54,7 @@ function toReservation(row: Row): ReservationAvecPrestation {
     // praticienne modifie ensuite la Prestation ou la Variante.
     dureeLabel: dureeLabel(minutesEntre(row.heure_debut, row.heure_fin)),
     prixCentimes: row.prix_centimes,
+    carteCadeauNumero: row.cartes_cadeaux?.numero ?? null,
   };
 }
 

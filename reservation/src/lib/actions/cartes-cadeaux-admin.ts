@@ -4,8 +4,11 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { estPraticienneConnectee } from "@/lib/supabase/praticienne";
 import { getCarteCadeau } from "@/lib/data/cartes-cadeaux";
-import { genererPdfCarte } from "@/lib/carte-cadeau/pdf";
+import { dateLongue, genererPdfCarte } from "@/lib/carte-cadeau/pdf";
 import { envoyerCarteCadeau } from "@/lib/notify/carte-cadeau-emails";
+import { envoyerConfirmation, envoyerNotificationPraticienne } from "@/lib/notify/reservation-emails";
+import { calculerCreneaux } from "@/lib/creneaux";
+import { estDeadlock } from "@/lib/db-erreurs";
 import { emailValide, uuidValide } from "@/lib/validation";
 import { NON_CONNECTEE, type ResultatAction } from "./resultat";
 
@@ -17,6 +20,9 @@ import { NON_CONNECTEE, type ResultatAction } from "./resultat";
 const CARTE_INTROUVABLE: ResultatAction = { error: "Cette carte est introuvable." };
 const MESSAGE_GENERIQUE = "Une erreur est survenue. Réessayez dans un instant.";
 const ERREUR_GENERIQUE: ResultatAction = { error: MESSAGE_GENERIQUE };
+const CARTE_UTILISEE: ResultatAction = {
+  error: "Cette carte a déjà servi pour une réservation : elle ne se rembourse pas.",
+};
 
 function revalider() {
   revalidatePath("/admin/cartes-cadeaux");
@@ -85,9 +91,7 @@ export async function marquerCarteRemboursee(id: unknown): Promise<ResultatActio
   const carte = await getCarteCadeau(id, supabase);
   if (!carte) return CARTE_INTROUVABLE;
   if (carte.etat === "remboursee") return { error: "Cette carte est déjà remboursée." };
-  if (carte.etat === "utilisee") {
-    return { error: "Cette carte a déjà servi pour une réservation : elle ne se rembourse pas." };
-  }
+  if (carte.etat === "utilisee") return CARTE_UTILISEE;
 
   const { data, error } = await supabase
     .from("cartes_cadeaux")
@@ -95,7 +99,12 @@ export async function marquerCarteRemboursee(id: unknown): Promise<ResultatActio
     .eq("id", id)
     .eq("remboursee", false)
     .select("id");
-  if (error) return ERREUR_GENERIQUE;
+  if (error) {
+    // Réservation créée entre la lecture ci-dessus et l'update : le trigger
+    // de 0008 refuse le remboursement.
+    if (error.message?.includes("carte_utilisee")) return CARTE_UTILISEE;
+    return ERREUR_GENERIQUE;
+  }
   if (data.length === 0) return { error: "Cette carte est déjà remboursée." };
 
   revalider();
@@ -190,4 +199,182 @@ export async function vendreCarteAuSalon(input: unknown): Promise<ResultatVente>
 
   revalider();
   return { carteId: data.id, numero: data.numero };
+}
+
+// ================================================ Réservation depuis une carte
+// La praticienne crée la Réservation depuis la carte (ADR-0011) : le soin est
+// imposé par la carte, elle choisit un jour, un Créneau et saisit les
+// coordonnées du bénéficiaire.
+
+export type ResultatCreneauxCarte = { error?: string; heures?: string[] };
+
+function jourSemaineDe(jour: string): number {
+  const [a, m, j] = jour.split("-").map(Number);
+  return new Date(Date.UTC(a, m - 1, j)).getUTCDay();
+}
+
+function messageValidite(valableJusquAu: string): string {
+  return `Le rendez-vous doit avoir lieu au plus tard le ${dateLongue(valableJusquAu)}, fin de validité de la carte.`;
+}
+
+// Créneaux libres d'un jour pour cette carte : même calcul que la prise de
+// rendez-vous et le Report (ADR-0006), avec la durée figée sur la carte, et
+// jusqu'à la fin de validité seulement. L'affichage reste optimiste : la
+// création tranche (ADR-0001).
+export async function listerCreneauxPourCarte(
+  carteId: unknown,
+  jour: unknown,
+): Promise<ResultatCreneauxCarte> {
+  const supabase = await createClient();
+  if (!(await estPraticienneConnectee(supabase))) return NON_CONNECTEE;
+  if (!uuidValide(carteId)) return CARTE_INTROUVABLE;
+  if (!dateIsoValide(jour)) return { error: "Date invalide." };
+
+  const carte = await getCarteCadeau(carteId, supabase);
+  if (!carte) return CARTE_INTROUVABLE;
+  if (jour < aujourdhuiAParis()) return { error: "Ce jour est déjà passé." };
+  if (jour > carte.valableJusquAu) return { error: messageValidite(carte.valableJusquAu) };
+
+  const [{ data: reglages }, { data: dispo }, { data: indispos }, { data: reservations }] =
+    await Promise.all([
+      supabase.from("reglages").select("battement_minutes").eq("id", 1).single(),
+      supabase
+        .from("disponibilites_recurrentes")
+        .select("ouvert, heure_debut, heure_fin")
+        .eq("jour_semaine", jourSemaineDe(jour))
+        .maybeSingle(),
+      supabase
+        .from("indisponibilites")
+        .select("heure_debut, heure_fin")
+        .lte("date_debut", jour)
+        .gte("date_fin", jour),
+      supabase
+        .from("reservations")
+        .select("heure_debut, heure_fin")
+        .eq("jour", jour)
+        .neq("statut", "annulee"),
+    ]);
+  if (!reglages || !dispo) return { heures: [] };
+
+  const slots = calculerCreneaux({
+    dureeMinutes: carte.dureeMinutes,
+    battementMinutes: reglages.battement_minutes,
+    dispoJour: { ouvert: dispo.ouvert, heureDebut: dispo.heure_debut, heureFin: dispo.heure_fin },
+    indisponibilites: (indispos ?? []).map((i) => ({
+      heureDebut: i.heure_debut,
+      heureFin: i.heure_fin,
+    })),
+    reservationsExistantes: (reservations ?? []).map((r) => ({
+      heureDebut: r.heure_debut,
+      heureFin: r.heure_fin,
+    })),
+  });
+  return { heures: slots.filter((s) => s.libre).map((s) => s.heure) };
+}
+
+// conflit : le Créneau vient d'être pris (23P01, ADR-0001) ; l'UI recharge
+// les Créneaux en gardant les coordonnées saisies.
+export type ResultatReservationCarte = { error?: string; conflit?: boolean };
+
+const CARTE_INUTILISABLE =
+  "Cette carte n'est plus utilisable (déjà utilisée, remboursée ou expirée) : rechargez la page.";
+
+function messageReservationCarte(message: string, valableJusquAu: string): string {
+  if (message.includes("carte_expiree_a_cette_date")) return messageValidite(valableJusquAu);
+  if (message.includes("carte_indisponible") || message.includes("carte_introuvable")) {
+    return CARTE_INUTILISABLE;
+  }
+  if (message.includes("coordonnees_incompletes")) return "Le nom et l'email sont nécessaires.";
+  return MESSAGE_GENERIQUE;
+}
+
+type ReservationCreee = {
+  id: string;
+  jour: string;
+  heure_debut: string;
+  heure_fin: string;
+  nom: string;
+  email: string;
+  telephone: string | null;
+  ics_sequence: number;
+};
+
+export async function creerReservationDepuisCarte(
+  input: unknown,
+): Promise<ResultatReservationCarte> {
+  const supabase = await createClient();
+  // getUser() valide la session (comme estPraticienneConnectee) et donne la
+  // praticienne à qui rattacher la Réservation (ADR-0001).
+  const { data: auth, error: authError } = await supabase.auth.getUser();
+  if (authError || !auth.user) return NON_CONNECTEE;
+  if (typeof input !== "object" || input === null) return { error: "Formulaire invalide." };
+  const brut = input as Record<string, unknown>;
+
+  if (!uuidValide(brut.carteId)) return CARTE_INTROUVABLE;
+  if (!dateIsoValide(brut.jour)) return { error: "Date invalide." };
+  if (typeof brut.heure !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(brut.heure)) {
+    return { error: "Choisissez un créneau." };
+  }
+  const nom = texte(brut.nom);
+  if (!nom) return { error: "Le nom du bénéficiaire est nécessaire." };
+  const email = typeof brut.email === "string" ? brut.email.trim() : "";
+  if (!email || email.length > 254 || !emailValide(email)) {
+    return { error: "Adresse email invalide." };
+  }
+  const telephone = typeof brut.telephone === "string" ? brut.telephone.trim().slice(0, 30) : "";
+
+  const carte = await getCarteCadeau(brut.carteId, supabase);
+  if (!carte) return CARTE_INTROUVABLE;
+
+  const creer = () =>
+    supabase
+      .rpc("creer_reservation_depuis_carte", {
+        p_carte_id: carte.id,
+        p_praticienne_id: auth.user.id,
+        p_jour: brut.jour,
+        p_heure_debut: brut.heure,
+        p_nom: nom,
+        p_email: email,
+        p_telephone: telephone || null,
+      })
+      .single<ReservationCreee>();
+
+  let resultat = await creer();
+  // Deadlock sous vraie concurrence : transitoire, on retente une fois.
+  if (resultat.error && estDeadlock(resultat.error)) resultat = await creer();
+
+  const { data, error } = resultat;
+  if (error) {
+    if (error.code === "23P01") return { conflit: true };
+    // Index unique « une Réservation active par carte » (0006) : dernier
+    // garde-fou derrière le verrou de la carte.
+    if (error.code === "23505") return { error: CARTE_INUTILISABLE };
+    return { error: messageReservationCarte(error.message ?? "", carte.valableJusquAu) };
+  }
+
+  revalider();
+  revalidatePath("/admin/reservations");
+  revalidatePath("/admin/aujourdhui");
+
+  // Best-effort (les fonctions d'envoi avalent leurs erreurs) mais attendu :
+  // un runtime serverless peut couper une promesse laissée en arrière-plan.
+  const emailReservation = {
+    id: data.id,
+    jour: data.jour,
+    heureDebut: data.heure_debut,
+    heureFin: data.heure_fin,
+    nom: data.nom,
+    email: data.email,
+    telephone: data.telephone,
+    icsSequence: data.ics_sequence,
+    // Nom figé sur la carte (« Prestation – Variante »).
+    prestationNom: carte.soinNom,
+    carteCadeauNumero: carte.numero,
+  };
+  await Promise.all([
+    envoyerConfirmation(emailReservation),
+    envoyerNotificationPraticienne(emailReservation),
+  ]);
+
+  return {};
 }

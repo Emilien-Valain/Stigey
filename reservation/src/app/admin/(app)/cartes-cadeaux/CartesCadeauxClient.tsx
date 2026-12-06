@@ -3,12 +3,15 @@
 import { useMemo, useState } from "react";
 import Modal from "@/components/admin/Modal";
 import {
+  creerReservationDepuisCarte,
+  listerCreneauxPourCarte,
   marquerCarteRemboursee,
   prolongerCarte,
   renvoyerEmailCarte,
   vendreCarteAuSalon,
 } from "@/lib/actions/cartes-cadeaux-admin";
 import type { EtatCarte, OrigineCarte } from "@/lib/carte-cadeau/types";
+import { jourCourtLabel } from "@/lib/calendrier";
 
 export type CarteItem = {
   id: string;
@@ -275,7 +278,7 @@ function Champ({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
-type Panneau = "detail" | "email" | "prolonger" | "rembourser";
+type Panneau = "detail" | "email" | "prolonger" | "rembourser" | "reserver";
 
 function DetailModal({ carte, onClose }: { carte: CarteItem; onClose: () => void }) {
   const [panneau, setPanneau] = useState<Panneau>("detail");
@@ -342,7 +345,15 @@ function DetailModal({ carte, onClose }: { carte: CarteItem; onClose: () => void
           )}
 
           <div className="mt-5 flex flex-wrap gap-2">
-            {/* T8 : créer la réservation */}
+            {carte.etat === "valide" && (
+              <button
+                type="button"
+                onClick={() => ouvrir("reserver")}
+                className={`${BOUTON_PRINCIPAL} basis-full`}
+              >
+                Créer la réservation
+              </button>
+            )}
             <a href={urlPdf(carte.id)} download className={`${BOUTON_PRINCIPAL} flex items-center justify-center`}>
               Télécharger le PDF
             </a>
@@ -441,6 +452,17 @@ function DetailModal({ carte, onClose }: { carte: CarteItem; onClose: () => void
         </form>
       )}
 
+      {panneau === "reserver" && (
+        <ReservationDepuisCarte
+          carte={carte}
+          onRetour={() => ouvrir("detail")}
+          onCreee={(message) => {
+            setPanneau("detail");
+            setInfo(message);
+          }}
+        />
+      )}
+
       {panneau === "rembourser" && (
         <div className="mt-5">
           <div className="font-serif text-2xl">Marquer cette carte remboursée ?</div>
@@ -465,6 +487,158 @@ function DetailModal({ carte, onClose }: { carte: CarteItem; onClose: () => void
         </div>
       )}
     </Modal>
+  );
+}
+
+// Date du jour à Paris ("YYYY-MM-DD"), borne basse du choix du jour.
+function aujourdhuiAParis(): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
+}
+
+// Réservation réglée par la carte (ADR-0011) : le soin est imposé, la
+// praticienne choisit le jour puis le Créneau, et saisit les coordonnées du
+// bénéficiaire (nom prérempli). Un Créneau pris entre-temps (ADR-0001) :
+// message explicite, Créneaux rechargés, coordonnées gardées.
+function ReservationDepuisCarte({
+  carte,
+  onRetour,
+  onCreee,
+}: {
+  carte: CarteItem;
+  onRetour: () => void;
+  onCreee: (message: string) => void;
+}) {
+  const [jour, setJour] = useState("");
+  const [heures, setHeures] = useState<string[] | null>(null);
+  const [heure, setHeure] = useState("");
+  const [nom, setNom] = useState(carte.beneficiaire);
+  const [email, setEmail] = useState("");
+  const [telephone, setTelephone] = useState("");
+  const [chargement, setChargement] = useState(false);
+  const [envoi, setEnvoi] = useState(false);
+  const [erreur, setErreur] = useState("");
+
+  async function chargerCreneaux(j: string) {
+    setHeure("");
+    setHeures(null);
+    if (!j) return;
+    setChargement(true);
+    const resultat = await listerCreneauxPourCarte(carte.id, j);
+    setChargement(false);
+    if (resultat.error) setErreur(resultat.error);
+    else setHeures(resultat.heures ?? []);
+  }
+
+  async function confirmer(e: React.FormEvent) {
+    e.preventDefault();
+    setEnvoi(true);
+    setErreur("");
+    const resultat = await creerReservationDepuisCarte({
+      carteId: carte.id,
+      jour,
+      heure,
+      nom,
+      email,
+      telephone,
+    });
+    setEnvoi(false);
+    if (resultat.conflit) {
+      setErreur("Ce créneau vient d'être réservé. Choisissez-en un autre.");
+      await chargerCreneaux(jour);
+    } else if (resultat.error) {
+      setErreur(resultat.error);
+    } else {
+      onCreee(`Réservation créée : ${jourCourtLabel(jour)} à ${heure}. Confirmation envoyée à ${email.trim()}.`);
+    }
+  }
+
+  return (
+    <form className="mt-5 flex flex-col gap-3.5" onSubmit={confirmer}>
+      <p className="text-[13px] leading-[1.55] text-clay">
+        {carte.soin}, réglé par la carte. Rendez-vous au plus tard le {carte.finValidite}.
+      </p>
+      <Champ label="Jour">
+        <input
+          type="date"
+          required
+          min={aujourdhuiAParis()}
+          max={carte.valableJusquAu}
+          value={jour}
+          onChange={(e) => {
+            setJour(e.target.value);
+            setErreur("");
+            chargerCreneaux(e.target.value);
+          }}
+          className={CHAMP_SAISIE}
+        />
+      </Champ>
+
+      {jour && (
+        <div>
+          <div className="mb-1.5 font-sans text-[9.5px] font-bold tracking-[0.2em] text-taupe uppercase">
+            Créneau
+          </div>
+          {chargement || heures === null ? (
+            <div className="text-[12.5px] text-taupe">{chargement ? "Recherche des créneaux…" : ""}</div>
+          ) : heures.length === 0 ? (
+            <div className="text-[12.5px] text-taupe">Aucun créneau libre ce jour-là.</div>
+          ) : (
+            <div className="grid grid-cols-4 gap-1.5" role="group" aria-label="Créneaux libres">
+              {heures.map((h) => (
+                <button
+                  key={h}
+                  type="button"
+                  aria-pressed={heure === h}
+                  onClick={() => setHeure(h)}
+                  className={`min-h-[44px] rounded-[10px] border font-serif text-[16px] ${
+                    heure === h ? "border-brownred bg-cottonrose" : "border-coffee/[.14] bg-white"
+                  }`}
+                >
+                  {h}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      <Champ label="Nom du bénéficiaire">
+        <input required value={nom} onChange={(e) => setNom(e.target.value)} className={CHAMP_SAISIE} />
+      </Champ>
+      <div className="grid gap-3.5 md:grid-cols-2">
+        <Champ label="Email">
+          <input
+            type="email"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            className={CHAMP_SAISIE}
+          />
+        </Champ>
+        <Champ label="Téléphone (facultatif)">
+          <input
+            type="tel"
+            value={telephone}
+            onChange={(e) => setTelephone(e.target.value)}
+            className={CHAMP_SAISIE}
+          />
+        </Champ>
+      </div>
+      <p className="text-[11.5px] leading-[1.5] text-taupe">
+        Le bénéficiaire reçoit la confirmation (« Réglé par carte cadeau ») avec l&apos;invitation
+        agenda.
+      </p>
+
+      <Erreur message={erreur} />
+      <div className="mt-1.5 flex gap-2.5">
+        <button type="submit" disabled={envoi || !heure} className={BOUTON_PRINCIPAL}>
+          {envoi ? "Enregistrement…" : "Confirmer la réservation"}
+        </button>
+        <button type="button" onClick={onRetour} className={BOUTON_SECONDAIRE}>
+          Retour
+        </button>
+      </div>
+    </form>
   );
 }
 

@@ -22,6 +22,7 @@ function toItem(r: Awaited<ReturnType<typeof getReservationsAvenir>>[number], ac
     prestation: r.prestationNom,
     duree: r.dureeLabel,
     prix: r.prixCentimes === null ? "" : prixLabel(r.prixCentimes),
+    carteCadeau: r.carteCadeauNumero ? `Carte cadeau ${r.carteCadeauNumero}` : "",
     statutLabel: STATUT_LABELS[r.statut] ?? r.statut,
     actionnable: actionnable && r.statut === "confirmee",
   };

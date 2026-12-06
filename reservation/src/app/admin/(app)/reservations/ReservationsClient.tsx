@@ -23,6 +23,8 @@ type Item = {
   duree: string;
   // Prix figé à la réservation ("" pour les plus anciennes).
   prix: string;
+  // « Carte cadeau STG-XXXX » si réglée par une carte, sinon "".
+  carteCadeau: string;
   statutLabel: string;
   actionnable: boolean;
 };
@@ -115,6 +117,9 @@ export default function ReservationsClient({
                     <div className="mt-0.5 text-[12.5px] text-clay">
                       {r.prestation} · {r.duree}
                     </div>
+                    {r.carteCadeau && (
+                      <div className="mt-0.5 text-[11.5px] font-bold text-brownred">{r.carteCadeau}</div>
+                    )}
                   </div>
                 </div>
                 <div className="mt-3.5 flex flex-wrap gap-2">
@@ -183,6 +188,9 @@ export default function ReservationsClient({
                 <div className="text-[13px]">
                   {r.prestation}
                   <div className="mt-0.5 text-[11.5px] text-taupe">{r.duree}</div>
+                  {r.carteCadeau && (
+                    <div className="mt-0.5 text-[11.5px] font-bold text-brownred">{r.carteCadeau}</div>
+                  )}
                 </div>
                 <div>
                   <StatusChip label={r.statutLabel} />
@@ -236,6 +244,7 @@ export default function ReservationsClient({
             <Ligne label="Prestation" valeur={detail.prestation} />
             <Ligne label="Durée" valeur={detail.duree} />
             {detail.prix && <Ligne label="Prix" valeur={detail.prix} />}
+            {detail.carteCadeau && <Ligne label="Réglé par" valeur={detail.carteCadeau} />}
             <Ligne
               label="Téléphone"
               valeur={detail.telephone || "—"}
