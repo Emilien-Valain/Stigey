@@ -3,16 +3,16 @@ import { jourCourtLabel } from "@/lib/calendrier";
 import { heureLabel } from "@/lib/format";
 import { getResendClient, adresseExpedition, praticienneEmail, praticienneNom } from "./resend";
 
-const LIEU = "20 rue de la Préfecture, 49100 Angers";
+export const LIEU = "20 rue de la Préfecture, 49100 Angers";
 
 // Charte graphique (voir src/app/globals.css) — dupliquée ici car les emails
 // ne peuvent pas consommer les tokens Tailwind du site.
-const COFFEE = "#200a09";
-const IVORY = "#fff6e3";
-const BROWNRED = "#99262b";
-const COTTONROSE = "#f1bfc1";
-const CLAY = "#6b564b";
-const HAIRLINE = "#f1e4c9";
+export const COFFEE = "#200a09";
+export const IVORY = "#fff6e3";
+export const BROWNRED = "#99262b";
+export const COTTONROSE = "#f1bfc1";
+export const CLAY = "#6b564b";
+export const HAIRLINE = "#f1e4c9";
 
 export type ReservationPourEmail = {
   id: string;
@@ -24,6 +24,9 @@ export type ReservationPourEmail = {
   telephone?: string | null;
   icsSequence: number;
   prestationNom: string;
+  // Réservation réglée par une Carte cadeau (ADR-0011) : la confirmation le
+  // mentionne. Absent ou null = email inchangé.
+  carteCadeauNumero?: string | null;
 };
 
 function uidPour(id: string): string {
@@ -39,7 +42,7 @@ function creneauLabel(jour: string, heure: string): string {
 // peuvent pas charger Tailwind/les polices Google, donc tout est dupliqué
 // en styles inline avec des fontes de repli proches (Georgia ~ Bodoni Moda,
 // Helvetica ~ Lato).
-function emailShell(bodyHtml: string): string {
+export function emailShell(bodyHtml: string): string {
   return `
     <div style="background:${IVORY};padding:32px 16px;font-family:Helvetica,Arial,sans-serif;">
       <div style="max-width:480px;margin:0 auto;background:#ffffff;border-radius:20px;overflow:hidden;border:1px solid ${HAIRLINE};">
@@ -129,7 +132,8 @@ export async function envoyerConfirmation(r: ReservationPourEmail) {
     html: emailShell(`
       <p>Bonjour ${r.nom.split(" ")[0]},</p>
       <p>Votre rendez-vous <strong>${r.prestationNom}</strong> est confirmé :</p>
-      ${creneauBox(creneauLabel(r.jour, r.heureDebut), LIEU)}
+      ${creneauBox(creneauLabel(r.jour, r.heureDebut), LIEU)}${r.carteCadeauNumero ? `
+      <p>Réglé par carte cadeau n° <strong>${r.carteCadeauNumero}</strong>.</p>` : ""}
       <p>Vous trouverez une invitation calendrier en pièce jointe. Annulation libre jusqu'à 24 h avant.</p>
       <p>À très vite,<br>${praticienneNom()}</p>
     `),
