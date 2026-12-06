@@ -27,5 +27,9 @@ ligne vit dans le contexte Boutique. Ce n'est pas un reniement de la décision
 « pas de vente en ligne » du site de réservation — c'est une **séparation de
 contextes** (voir `boutique/docs/adr/0001`).
 
+**Une exception : la Carte cadeau.** Elle désigne un *soin*, pas un produit, et vit
+donc dans Réservation, avec son propre paiement en ligne (Stripe). C'est le seul
+paiement en ligne de ce contexte. Voir `reservation/docs/adr/0011`.
+
 Le lien entre les deux est un **tunnel d'acquisition** (soin → recommandation →
 achat en boutique), pas un couplage technique. Sa forme reste à définir.

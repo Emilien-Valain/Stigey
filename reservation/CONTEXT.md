@@ -41,6 +41,8 @@ _Avoid_: Badge, promo, star, favori
 **Réservation**:
 L'acte par lequel un client bloque un créneau horaire pour une prestation donnée.
 Confirmée dès sa création (pas d'état « en attente » : aucun paiement en ligne).
+Peut être réglée par une **Carte cadeau** : elle est alors créée par la
+praticienne depuis la carte.
 Ses états : **Confirmée** → **Annulée**, ou (après le créneau) **Honorée** /
 **No-show**.
 _Avoid_: Rendez-vous, booking, RDV
@@ -93,6 +95,20 @@ _Avoid_: Congés (comme entité), blocage, absence, fermeture
 Somme versée à l'avance lors de la réservation pour garantir la venue et limiter
 les no-shows. Pas en place au lancement, mais le système doit pouvoir l'accueillir.
 _Avoid_: Arrhes, dépôt, caution
+
+**Carte cadeau**:
+Un soin offert : une Prestation (et sa Variante) payée d'avance par un acheteur
+pour un bénéficiaire, au nom et au prix figés à l'achat. Achetée en ligne (seul
+paiement en ligne du contexte) ou vendue au salon. Identifiée par un numéro unique,
+valable 6 mois (prolongeable). Le bénéficiaire appelle le salon ; la praticienne
+crée la Réservation depuis la carte. Ses états : **Valide** → **Utilisée** /
+**Remboursée** ; **Expirée** est calculé à partir de la date. Une Annulation de la
+Réservation remet la carte à Valide ; un No-show la consomme. Voir ADR-0011.
+_Avoid_: Bon cadeau (sauf sur le PDF imprimé), chèque cadeau, avoir, crédit
+
+**Offrable**:
+Case d'une Prestation qui permet de la vendre en Carte cadeau. Cochée par défaut.
+_Avoid_: Cadeau, éligible
 
 **Annulation**:
 Libération d'un créneau déjà réservé. Le créneau redevient disponible.
