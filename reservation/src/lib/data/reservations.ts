@@ -14,6 +14,8 @@ export type ReservationAvecPrestation = {
   statut: Statut;
   // « Coiffage – Chignon » quand une Variante a été choisie.
   prestationNom: string;
+  // Nom de la Prestation seule, sans la Variante : sert au filtre de l'admin.
+  prestationBase: string;
   dureeLabel: string;
   // Instantané pris à la réservation ; null pour les plus anciennes.
   prixCentimes: number | null;
@@ -50,6 +52,7 @@ function toReservation(row: Row): ReservationAvecPrestation {
     telephone: row.telephone,
     statut: row.statut,
     prestationNom: libelleSoin(row.prestations?.nom ?? "", row.variante_nom),
+    prestationBase: row.prestations?.nom ?? "",
     // La durée réservée, pas celle du catalogue : elle ne bouge pas si la
     // praticienne modifie ensuite la Prestation ou la Variante.
     dureeLabel: dureeLabel(minutesEntre(row.heure_debut, row.heure_fin)),
@@ -88,12 +91,14 @@ export async function getReservationsAvenir(): Promise<ReservationAvecPrestation
   return (data as unknown as Row[]).map(toReservation);
 }
 
-export async function getReservationsHistorique(): Promise<ReservationAvecPrestation[]> {
+// `depuis` (AAAA-MM-JJ, inclus) borne la période ; sans lui, tout l'historique.
+export async function getReservationsHistorique(
+  depuis?: string,
+): Promise<ReservationAvecPrestation[]> {
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("reservations")
-    .select(SELECT)
-    .lt("jour", aujourdhui())
+  let requete = supabase.from("reservations").select(SELECT).lt("jour", aujourdhui());
+  if (depuis) requete = requete.gte("jour", depuis);
+  const { data, error } = await requete
     .order("jour", { ascending: false })
     .order("heure_debut", { ascending: false });
 
