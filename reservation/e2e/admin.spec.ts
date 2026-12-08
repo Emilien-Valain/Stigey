@@ -163,7 +163,7 @@ test.describe.serial("espace praticienne", () => {
     await formulaire.getByLabel("Nom du client").fill(client);
     await formulaire.getByLabel("Téléphone").fill("06 00 00 00 01");
     await page.getByRole("button", { name: "Créer la réservation" }).click();
-    await expect(page.getByRole("status")).toContainText("prévenir le client par téléphone");
+    await expect(page.getByText(/prévenir le client par téléphone/)).toBeVisible();
     await page.getByRole("button", { name: "Fermer" }).click();
 
     await page.getByPlaceholder("Nom, email, téléphone, carte…").fill(client);

@@ -10,7 +10,7 @@ import Stripe from "stripe";
 // (STRIPE_WEBHOOK_SECRET, défaut ci-dessous), une STRIPE_SECRET_KEY (même
 // factice : sans les deux, l'achat en ligne est fermé et /carte-cadeau répond
 // 404, voir venteEnLigneOuverte) et RESEND_API_KEY vide : aucun email réel.
-//   STRIPE_SECRET_KEY=sk_test_factice STRIPE_WEBHOOK_SECRET=whsec_e2e_local_uniquement npx playwright test
+// playwright.config.ts fournit des clés factices au serveur qu'il lance.
 // Sans vraie clé Stripe de test, la session Checkout ne peut pas
 // être créée : le test vérifie alors les données envoyées à l'action et le
 // message d'erreur affiché. Avec E2E_STRIPE_CHECKOUT=1 (serveur lancé avec une
