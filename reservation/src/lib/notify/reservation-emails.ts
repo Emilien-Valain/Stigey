@@ -116,8 +116,12 @@ async function envoyer(params: {
   }
 }
 
-export async function envoyerConfirmation(r: ReservationPourEmail) {
-  const ics = construireIcs({
+// Invitation de la confirmation : jointe à l'email ET proposée en
+// téléchargement sur la page « C'est réservé » (bouton « Ajouter à mon
+// agenda »). Même UID : l'agenda ne crée qu'un seul évènement, que le Report
+// et l'Annulation mettront à jour (ADR-0004).
+export function icsConfirmation(r: ReservationPourEmail): string {
+  return construireIcs({
     uid: uidPour(r.id),
     sequence: r.icsSequence,
     methode: "REQUEST",
@@ -131,6 +135,10 @@ export async function envoyerConfirmation(r: ReservationPourEmail) {
     clienteNom: r.nom,
     clienteEmail: r.email,
   });
+}
+
+export async function envoyerConfirmation(r: ReservationPourEmail) {
+  const ics = icsConfirmation(r);
 
   await envoyer({
     to: r.email,

@@ -31,15 +31,31 @@ test("un client peut aller du choix du soin jusqu'à la confirmation", async ({ 
   expect(trouve, "aucun jour affiché n'a de créneau libre").toBe(true);
   await creneauLibre.click();
 
+  // Mobile : « Continuer » est en bas, sous le récapitulatif. Le formulaire
+  // qui apparaît doit être ramené à l'écran, le champ Nom prêt à la saisie.
+  await page.setViewportSize({ width: 390, height: 700 });
   await page.getByRole("button", { name: "Continuer" }).click();
-  await expect(page.getByRole("heading", { name: "Vos coordonnées" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Vos coordonnées" })).toBeInViewport();
+  await expect(page.getByPlaceholder("Awa Diallo")).toBeFocused();
 
   await page.getByPlaceholder("Awa Diallo").fill("Test Client");
   await page.getByPlaceholder("awa@exemple.fr").fill("test.client@example.com");
   await page.locator('button[aria-pressed="false"]').click();
 
   await page.getByRole("button", { name: "Confirmer ma réservation" }).click();
-  await expect(page.getByRole("heading", { name: "C'est réservé." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "C'est réservé." })).toBeInViewport();
+
+  // « Ajouter à mon agenda » : la même invitation que l'email de confirmation.
+  const agenda = page.getByRole("link", { name: "Ajouter à mon agenda" });
+  await expect(agenda).toHaveAttribute("download", "rendez-vous-stigey.ics");
+  const ics = decodeURIComponent((await agenda.getAttribute("href"))!.split(",")[1]);
+  expect(ics).toContain("BEGIN:VCALENDAR");
+  expect(ics).toContain("METHOD:REQUEST");
+  expect(ics).toContain("SUMMARY:Diagnostic du cuir chevelu — Stigey");
+  expect(ics).toContain("mailto:test.client@example.com");
+  const telechargement = page.waitForEvent("download");
+  await agenda.click();
+  expect((await telechargement).suggestedFilename()).toBe("rendez-vous-stigey.ics");
 });
 
 test("une carte de l'accueil mène au créneau avec le soin présélectionné", async ({ page }) => {

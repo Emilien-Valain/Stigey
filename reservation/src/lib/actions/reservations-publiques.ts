@@ -3,7 +3,11 @@
 import { createPublicClient } from "@/lib/supabase/public";
 import { calculerCreneaux, type Slot } from "@/lib/creneaux";
 import { emailValide } from "@/lib/validation";
-import { envoyerConfirmation, envoyerNotificationPraticienne } from "@/lib/notify/reservation-emails";
+import {
+  envoyerConfirmation,
+  envoyerNotificationPraticienne,
+  icsConfirmation,
+} from "@/lib/notify/reservation-emails";
 import { estDeadlock } from "@/lib/db-erreurs";
 import { dureeReservable } from "@/lib/data/durees";
 import { libelleSoin } from "@/lib/format";
@@ -83,7 +87,8 @@ export type ReservationInput = {
 };
 
 export type ReservationResult =
-  | { ok: true; jour: string; heure: string }
+  // ics : l'invitation de la confirmation, pour « Ajouter à mon agenda ».
+  | { ok: true; jour: string; heure: string; ics: string }
   | { ok: false; conflit: true }
   | { ok: false; conflit: false; erreur: string };
 
@@ -156,5 +161,5 @@ export async function creerReservation(input: ReservationInput): Promise<Reserva
     envoyerNotificationPraticienne(emailReservation),
   ]);
 
-  return { ok: true, jour: data.jour, heure: data.heure_debut };
+  return { ok: true, jour: data.jour, heure: data.heure_debut, ics: icsConfirmation(emailReservation) };
 }

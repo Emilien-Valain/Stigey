@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import type { Categorie, Prestation } from "@/lib/data/prestations";
 import { grouperParCategorie } from "@/lib/catalogue";
@@ -45,6 +45,31 @@ export default function ReservationFlow({
   const [slotsLoading, setSlotsLoading] = useState(false);
   const [envoi, setEnvoi] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
+  // Invitation calendrier de la Réservation confirmée (« Ajouter à mon agenda »).
+  const [ics, setIcs] = useState<string | null>(null);
+
+  // À chaque changement d'étape, le nouveau contenu remplace l'ancien en haut
+  // du tunnel : sur mobile, on était resté en bas (bouton « Continuer »).
+  // On remonte au début de l'étape et on y place le focus (le champ Nom pour
+  // les coordonnées). Pas au premier affichage de la page.
+  const etapeRef = useRef<HTMLDivElement>(null);
+  const nomRef = useRef<HTMLInputElement>(null);
+  const premierRendu = useRef(true);
+  useEffect(() => {
+    if (premierRendu.current) {
+      premierRendu.current = false;
+      return;
+    }
+    const reduit = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    etapeRef.current?.scrollIntoView({ behavior: reduit ? "auto" : "smooth", block: "start" });
+    const cible = step === 3 ? nomRef.current : etapeRef.current;
+    cible?.focus({ preventScroll: true });
+  }, [step]);
+
+  const lienAgenda = useMemo(
+    () => (ics ? `data:text/calendar;charset=utf-8,${encodeURIComponent(ics)}` : null),
+    [ics],
+  );
 
   const soin = soinId ? prestations.find((p) => p.id === soinId) : undefined;
   const variante = soin?.variantes.find((v) => v.id === varianteId);
@@ -102,6 +127,7 @@ export default function ReservationFlow({
     setTel("");
     setRgpd(false);
     setErreur(null);
+    setIcs(null);
   }
 
   async function confirmer() {
@@ -120,6 +146,7 @@ export default function ReservationFlow({
     setEnvoi(false);
 
     if (resultat.ok) {
+      setIcs(resultat.ics);
       setStep(4);
       return;
     }
@@ -154,7 +181,8 @@ export default function ReservationFlow({
       </div>
 
       <div className="mt-6 md:mt-9 md:grid md:grid-cols-[1.35fr_1fr] md:items-start md:gap-11">
-        <div>
+        {/* scroll-mt : sous l'en-tête collant du site. */}
+        <div ref={etapeRef} tabIndex={-1} className="scroll-mt-24 outline-none">
           {step === 1 && soin && choixVarianteEnCours && (
             <div>
               <button
@@ -427,6 +455,7 @@ export default function ReservationFlow({
                   </span>
                   <input
                     type="text"
+                    ref={nomRef}
                     value={nom}
                     onChange={(e) => setNom(e.target.value)}
                     placeholder="Awa Diallo"
@@ -528,8 +557,8 @@ export default function ReservationFlow({
               </h2>
               <p className="mt-2.5 text-sm leading-[1.65] text-clay md:mt-3.5 md:max-w-[520px] md:text-base md:leading-[1.75]">
                 {nom.trim() ? `À très vite, ${nom.trim().split(" ")[0]} !` : "À très vite !"}{" "}
-                Vous recevrez la confirmation par e-mail dès la mise en service du site, puis
-                un rappel la veille du rendez-vous.
+                Vous recevez la confirmation par e-mail, puis un rappel deux jours avant le
+                rendez-vous.
               </p>
 
               <div className="mt-[22px] rounded-3xl bg-white p-[22px] text-left md:mt-[30px] md:rounded-[24px]">
@@ -546,14 +575,15 @@ export default function ReservationFlow({
               </div>
 
               <div className="mt-[18px] flex flex-col gap-2.5 md:flex-row">
-                <button
-                  type="button"
-                  disabled
-                  title="Disponible dès la mise en service du site"
-                  className="cursor-not-allowed rounded-full bg-coffee/40 px-8 py-4 text-center font-sans text-xs font-bold tracking-[0.12em] text-ivory/70 uppercase md:px-8 md:py-4"
-                >
-                  Ajouter à mon agenda
-                </button>
+                {lienAgenda && (
+                  <a
+                    href={lienAgenda}
+                    download="rendez-vous-stigey.ics"
+                    className="rounded-full bg-coffee px-8 py-4 text-center font-sans text-xs font-bold tracking-[0.12em] text-ivory uppercase transition-all duration-200 hover:brightness-110 active:scale-[0.98] md:px-8 md:py-4"
+                  >
+                    Ajouter à mon agenda
+                  </a>
+                )}
                 <Link
                   href="/"
                   className="rounded-full border border-coffee/25 px-7 py-3.5 text-center font-sans text-[11px] font-bold tracking-[0.14em] text-coffee uppercase transition-colors duration-200 hover:border-coffee/50 hover:bg-coffee/5"
