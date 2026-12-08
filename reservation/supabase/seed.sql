@@ -98,6 +98,12 @@ insert into reservations (praticienne_id, prestation_id, nom, email, telephone, 
   ('11111111-1111-4111-8111-111111111111', '00000000-0000-4000-8000-000000000002', 'Sophie Marchand', 's.marchand@mail.fr', '07 09 63 40 71', current_date - 5, '11:00', '12:15', 'no_show'),
   ('11111111-1111-4111-8111-111111111111', '00000000-0000-4000-8000-000000000004', 'Rokia Konaté', 'rokia.konate@mail.fr', '06 84 12 55 37', current_date - 8, '15:00', '16:30', 'honoree');
 
+-- Saisies par la praticienne (ADR-0012) : une cliente au téléphone sans email,
+-- une autre avec.
+insert into reservations (praticienne_id, prestation_id, nom, email, telephone, jour, heure_debut, heure_fin, statut, origine) values
+  ('11111111-1111-4111-8111-111111111111', '00000000-0000-4000-8000-000000000003', 'Mariam Coulibaly', null, '06 33 81 29 54', current_date + 1, '14:00', '14:45', 'confirmee', 'salon'),
+  ('11111111-1111-4111-8111-111111111111', '00000000-0000-4000-8000-000000000001', 'Julie Perrin', 'julie.perrin@mail.fr', '07 45 66 12 08', current_date + 6, '14:00', '15:00', 'confirmee', 'salon');
+
 -- ============================================================= Indisponibilité démo
 insert into indisponibilites (date_debut, date_fin, heure_debut, heure_fin) values
   (current_date + 10, current_date + 10, null, null);
@@ -117,5 +123,5 @@ insert into cartes_cadeaux (id, numero, prestation_id, soin_nom, duree_minutes, 
    'Thomas Roux', 'thomas.roux@mail.fr', null, 'Inès Roux', 'Thomas', current_date - 5, 'en_ligne', 'cs_test_demo_4', now() - interval '6 months 5 days');
 
 -- Réservation réglée par la carte STG-R8HD (qui passe donc à « utilisée »).
-insert into reservations (praticienne_id, prestation_id, nom, email, telephone, jour, heure_debut, heure_fin, statut, prix_centimes, carte_cadeau_id) values
-  ('11111111-1111-4111-8111-111111111111', '00000000-0000-4000-8000-000000000001', 'Sarah Garnier', 'sarah.garnier@mail.fr', '06 58 20 14 77', current_date + 3, '10:00', '11:00', 'confirmee', 4000, '00000000-0000-4000-8000-0000000000a3');
+insert into reservations (praticienne_id, prestation_id, nom, email, telephone, jour, heure_debut, heure_fin, statut, prix_centimes, carte_cadeau_id, origine) values
+  ('11111111-1111-4111-8111-111111111111', '00000000-0000-4000-8000-000000000001', 'Sarah Garnier', 'sarah.garnier@mail.fr', '06 58 20 14 77', current_date + 3, '10:00', '11:00', 'confirmee', 4000, '00000000-0000-4000-8000-0000000000a3', 'salon');

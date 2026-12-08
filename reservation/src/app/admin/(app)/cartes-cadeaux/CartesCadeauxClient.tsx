@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Modal from "@/components/admin/Modal";
+import ChoixCreneau from "@/components/admin/ChoixCreneau";
 import {
   creerReservationDepuisCarte,
   listerCreneauxPourCarte,
@@ -585,7 +586,13 @@ function ReservationDepuisCarte({
     } else if (resultat.error) {
       setErreur(resultat.error);
     } else {
-      onCreee(`Réservation créée : ${jourCourtLabel(jour)} à ${heure}. Confirmation envoyée à ${email.trim()}.`);
+      onCreee(
+        `Réservation créée : ${jourCourtLabel(jour)} à ${heure}. ${
+          email.trim()
+            ? `Confirmation envoyée à ${email.trim()}.`
+            : "Pas d'email : prévenez le bénéficiaire par téléphone."
+        }`,
+      );
     }
   }
 
@@ -594,50 +601,20 @@ function ReservationDepuisCarte({
       <p className="text-[13px] leading-[1.55] text-clay">
         {carte.soin}, réglé par la carte. Rendez-vous au plus tard le {carte.finValidite}.
       </p>
-      <Champ label="Jour">
-        <input
-          type="date"
-          required
-          min={aujourdhuiAParis()}
-          max={carte.valableJusquAu}
-          value={jour}
-          onChange={(e) => {
-            setJour(e.target.value);
-            setErreur("");
-            chargerCreneaux(e.target.value);
-          }}
-          className={CHAMP_SAISIE}
-        />
-      </Champ>
-
-      {jour && (
-        <div>
-          <div className="mb-1.5 font-sans text-[9.5px] font-bold tracking-[0.2em] text-taupe uppercase">
-            Créneau
-          </div>
-          {chargement || heures === null ? (
-            <div className="text-[12.5px] text-taupe">{chargement ? "Recherche des créneaux…" : ""}</div>
-          ) : heures.length === 0 ? (
-            <div className="text-[12.5px] text-taupe">Aucun créneau libre ce jour-là.</div>
-          ) : (
-            <div className="grid grid-cols-4 gap-1.5" role="group" aria-label="Créneaux libres">
-              {heures.map((h) => (
-                <button
-                  key={h}
-                  type="button"
-                  aria-pressed={heure === h}
-                  onClick={() => setHeure(h)}
-                  className={`min-h-[44px] rounded-[10px] border font-serif text-[16px] ${
-                    heure === h ? "border-brownred bg-cottonrose" : "border-coffee/[.14] bg-white"
-                  }`}
-                >
-                  {h}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
+      <ChoixCreneau
+        jour={jour}
+        onJour={(j) => {
+          setJour(j);
+          setErreur("");
+          chargerCreneaux(j);
+        }}
+        min={aujourdhuiAParis()}
+        max={carte.valableJusquAu}
+        heures={heures}
+        chargement={chargement}
+        heure={heure}
+        onHeure={setHeure}
+      />
 
       <Champ label="Nom du bénéficiaire">
         <input required value={nom} onChange={(e) => setNom(e.target.value)} className={CHAMP_SAISIE} />
@@ -646,13 +623,12 @@ function ReservationDepuisCarte({
         <Champ label="Email">
           <input
             type="email"
-            required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             className={CHAMP_SAISIE}
           />
         </Champ>
-        <Champ label="Téléphone (facultatif)">
+        <Champ label="Téléphone">
           <input
             type="tel"
             value={telephone}
@@ -662,8 +638,8 @@ function ReservationDepuisCarte({
         </Champ>
       </div>
       <p className="text-[11.5px] leading-[1.5] text-taupe">
-        Le bénéficiaire reçoit la confirmation (« Réglé par carte cadeau ») avec l&apos;invitation
-        agenda.
+        Email ou téléphone, au moins l&apos;un des deux. Avec un email, le bénéficiaire reçoit la
+        confirmation (« Réglé par carte cadeau ») avec l&apos;invitation agenda.
       </p>
 
       <Erreur message={erreur} />

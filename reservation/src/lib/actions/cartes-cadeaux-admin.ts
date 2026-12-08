@@ -6,8 +6,16 @@ import { estPraticienneConnectee } from "@/lib/supabase/praticienne";
 import { getCarteCadeau } from "@/lib/data/cartes-cadeaux";
 import { dateLongue, genererPdfCarte } from "@/lib/carte-cadeau/pdf";
 import { envoyerCarteCadeau } from "@/lib/notify/carte-cadeau-emails";
-import { envoyerConfirmation, envoyerNotificationPraticienne } from "@/lib/notify/reservation-emails";
-import { calculerCreneaux } from "@/lib/creneaux";
+import { envoyerConfirmation } from "@/lib/notify/reservation-emails";
+import { heuresLibres } from "@/lib/creneaux-admin";
+import {
+  CONTACT_MANQUANT,
+  aujourdhuiAParis,
+  dateIsoValide,
+  heureValide,
+  texte,
+  validerContact,
+} from "@/lib/saisie-admin";
 import { estDeadlock } from "@/lib/db-erreurs";
 import { emailValide, uuidValide } from "@/lib/validation";
 import { NON_CONNECTEE, type ResultatAction } from "./resultat";
@@ -27,25 +35,6 @@ const CARTE_UTILISEE: ResultatAction = {
 
 function revalider() {
   revalidatePath("/admin/cartes-cadeaux");
-}
-
-// "YYYY-MM-DD" et une vraie date du calendrier (pas de 31 février).
-function dateIsoValide(valeur: unknown): valeur is string {
-  if (typeof valeur !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(valeur)) return false;
-  const [a, m, j] = valeur.split("-").map(Number);
-  const date = new Date(Date.UTC(a, m - 1, j));
-  return date.getUTCFullYear() === a && date.getUTCMonth() === m - 1 && date.getUTCDate() === j;
-}
-
-// Date du jour à Paris, comme la vue cartes_cadeaux_etat.
-function aujourdhuiAParis(): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
-}
-
-function texte(valeur: unknown, max = 120): string | null {
-  if (typeof valeur !== "string") return null;
-  const propre = valeur.replace(/\s+/g, " ").trim();
-  return propre.length > 0 && propre.length <= max ? propre : null;
 }
 
 // Prolonger : la nouvelle date de fin de validité est forcément plus tardive
@@ -247,11 +236,6 @@ export async function vendreCarteAuSalon(input: unknown): Promise<ResultatVente>
 
 export type ResultatCreneauxCarte = { error?: string; heures?: string[] };
 
-function jourSemaineDe(jour: string): number {
-  const [a, m, j] = jour.split("-").map(Number);
-  return new Date(Date.UTC(a, m - 1, j)).getUTCDay();
-}
-
 function messageValidite(valableJusquAu: string): string {
   return `Le rendez-vous doit avoir lieu au plus tard le ${dateLongue(valableJusquAu)}, fin de validité de la carte.`;
 }
@@ -274,41 +258,7 @@ export async function listerCreneauxPourCarte(
   if (jour < aujourdhuiAParis()) return { error: "Ce jour est déjà passé." };
   if (jour > carte.valableJusquAu) return { error: messageValidite(carte.valableJusquAu) };
 
-  const [{ data: reglages }, { data: dispo }, { data: indispos }, { data: reservations }] =
-    await Promise.all([
-      supabase.from("reglages").select("battement_minutes").eq("id", 1).single(),
-      supabase
-        .from("disponibilites_recurrentes")
-        .select("ouvert, heure_debut, heure_fin")
-        .eq("jour_semaine", jourSemaineDe(jour))
-        .maybeSingle(),
-      supabase
-        .from("indisponibilites")
-        .select("heure_debut, heure_fin")
-        .lte("date_debut", jour)
-        .gte("date_fin", jour),
-      supabase
-        .from("reservations")
-        .select("heure_debut, heure_fin")
-        .eq("jour", jour)
-        .neq("statut", "annulee"),
-    ]);
-  if (!reglages || !dispo) return { heures: [] };
-
-  const slots = calculerCreneaux({
-    dureeMinutes: carte.dureeMinutes,
-    battementMinutes: reglages.battement_minutes,
-    dispoJour: { ouvert: dispo.ouvert, heureDebut: dispo.heure_debut, heureFin: dispo.heure_fin },
-    indisponibilites: (indispos ?? []).map((i) => ({
-      heureDebut: i.heure_debut,
-      heureFin: i.heure_fin,
-    })),
-    reservationsExistantes: (reservations ?? []).map((r) => ({
-      heureDebut: r.heure_debut,
-      heureFin: r.heure_fin,
-    })),
-  });
-  return { heures: slots.filter((s) => s.libre).map((s) => s.heure) };
+  return { heures: await heuresLibres(supabase, jour, carte.dureeMinutes) };
 }
 
 // conflit : le Créneau vient d'être pris (23P01, ADR-0001) ; l'UI recharge
@@ -323,7 +273,8 @@ function messageReservationCarte(message: string, valableJusquAu: string): strin
   if (message.includes("carte_indisponible") || message.includes("carte_introuvable")) {
     return CARTE_INUTILISABLE;
   }
-  if (message.includes("coordonnees_incompletes")) return "Le nom et l'email sont nécessaires.";
+  if (message.includes("coordonnees_incompletes")) return "Le nom du bénéficiaire est nécessaire.";
+  if (message.includes("contact_manquant")) return CONTACT_MANQUANT;
   return MESSAGE_GENERIQUE;
 }
 
@@ -333,7 +284,7 @@ type ReservationCreee = {
   heure_debut: string;
   heure_fin: string;
   nom: string;
-  email: string;
+  email: string | null;
   telephone: string | null;
   ics_sequence: number;
 };
@@ -351,16 +302,11 @@ export async function creerReservationDepuisCarte(
 
   if (!uuidValide(brut.carteId)) return CARTE_INTROUVABLE;
   if (!dateIsoValide(brut.jour)) return { error: "Date invalide." };
-  if (typeof brut.heure !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(brut.heure)) {
-    return { error: "Choisissez un créneau." };
-  }
+  if (!heureValide(brut.heure)) return { error: "Choisissez un créneau." };
   const nom = texte(brut.nom);
   if (!nom) return { error: "Le nom du bénéficiaire est nécessaire." };
-  const email = typeof brut.email === "string" ? brut.email.trim() : "";
-  if (!email || email.length > 254 || !emailValide(email)) {
-    return { error: "Adresse email invalide." };
-  }
-  const telephone = typeof brut.telephone === "string" ? brut.telephone.trim().slice(0, 30) : "";
+  const contact = validerContact(brut.email, brut.telephone);
+  if ("error" in contact) return contact;
 
   const carte = await getCarteCadeau(brut.carteId, supabase);
   if (!carte) return CARTE_INTROUVABLE;
@@ -373,8 +319,8 @@ export async function creerReservationDepuisCarte(
         p_jour: brut.jour,
         p_heure_debut: brut.heure,
         p_nom: nom,
-        p_email: email,
-        p_telephone: telephone || null,
+        p_email: contact.email,
+        p_telephone: contact.telephone,
       })
       .single<ReservationCreee>();
 
@@ -410,10 +356,9 @@ export async function creerReservationDepuisCarte(
     prestationNom: carte.soinNom,
     carteCadeauNumero: carte.numero,
   };
-  await Promise.all([
-    envoyerConfirmation(emailReservation),
-    envoyerNotificationPraticienne(emailReservation),
-  ]);
+  // Pas de notification à la praticienne : c'est elle qui crée (ADR-0012).
+  // Sans email, envoyerConfirmation ne fait rien.
+  await envoyerConfirmation(emailReservation);
 
   return {};
 }

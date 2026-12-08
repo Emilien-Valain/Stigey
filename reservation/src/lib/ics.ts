@@ -53,7 +53,8 @@ export type IcsEvenement = {
   praticienneNom: string;
   praticienneEmail: string;
   clienteNom: string;
-  clienteEmail: string;
+  // Null : client sans email (ADR-0012), pas d'ATTENDEE.
+  clienteEmail: string | null;
   maintenant?: Date;
 };
 
@@ -78,7 +79,11 @@ export function construireIcs(e: IcsEvenement): string {
     `LOCATION:${echapper(e.lieu)}`,
     `STATUS:${statutEvenement}`,
     `ORGANIZER;CN=${echapper(e.praticienneNom)}:mailto:${e.praticienneEmail}`,
-    `ATTENDEE;CN=${echapper(e.clienteNom)};ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:${e.clienteEmail}`,
+    ...(e.clienteEmail
+      ? [
+          `ATTENDEE;CN=${echapper(e.clienteNom)};ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:${e.clienteEmail}`,
+        ]
+      : []),
     "END:VEVENT",
     "END:VCALENDAR",
   ];

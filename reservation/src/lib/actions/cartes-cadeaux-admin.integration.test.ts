@@ -433,10 +433,27 @@ describe("creerReservationDepuisCarte", () => {
       heureDebut: "10:00:00",
       heureFin: "11:30:00",
     });
-    expect(envoyerNotificationPraticienne).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(envoyerNotificationPraticienne).mock.calls[0][0]).toMatchObject({
-      carteCadeauNumero: carte[0].numero,
+    // C'est la praticienne qui crée : pas d'email « nouvelle réservation » (ADR-0012).
+    expect(envoyerNotificationPraticienne).not.toHaveBeenCalled();
+  });
+
+  it("accepte un bénéficiaire sans email s'il a un téléphone : rien n'est envoyé (ADR-0012)", async () => {
+    const id = await carteFuture();
+    const resultat = await creerReservationDepuisCarte({
+      carteId: id,
+      jour: MERCREDI,
+      heure: "16:00",
+      ...coordonnees,
+      email: "",
     });
+    expect(resultat).toEqual({});
+    const { rows } = await pg.query(
+      `select email, telephone, origine from reservations where carte_cadeau_id = $1`,
+      [id],
+    );
+    expect(rows[0]).toEqual({ email: null, telephone: "06 11 22 33 44", origine: "salon" });
+    // envoyerConfirmation ne fait rien sans email (testé dans reservation-emails.test.ts).
+    expect(vi.mocked(envoyerConfirmation).mock.calls[0][0].email).toBeNull();
   });
 
   it("signale un Créneau pris entre-temps (conflit, ADR-0001)", async () => {
@@ -468,11 +485,24 @@ describe("creerReservationDepuisCarte", () => {
     expect(resultat.error).toMatch(/n'est plus utilisable/);
   });
 
-  it("exige un email valide et un nom", async () => {
+  it("exige un email valide ou un téléphone, et un nom", async () => {
     const id = await carteFuture();
     expect(
-      (await creerReservationDepuisCarte({ carteId: id, jour: JEUDI, heure: "10:00", ...coordonnees, email: "" })).error,
+      (await creerReservationDepuisCarte({ carteId: id, jour: JEUDI, heure: "10:00", ...coordonnees, email: "pas-un-email" }))
+        .error,
     ).toMatch(/email/i);
+    expect(
+      (
+        await creerReservationDepuisCarte({
+          carteId: id,
+          jour: JEUDI,
+          heure: "10:00",
+          ...coordonnees,
+          email: "",
+          telephone: " ",
+        })
+      ).error,
+    ).toMatch(/email ou un téléphone/i);
     expect(
       (await creerReservationDepuisCarte({ carteId: id, jour: JEUDI, heure: "10:00", ...coordonnees, nom: " " })).error,
     ).toMatch(/nom/i);

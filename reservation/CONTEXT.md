@@ -41,11 +41,20 @@ _Avoid_: Badge, promo, star, favori
 **Réservation**:
 L'acte par lequel un client bloque un créneau horaire pour une prestation donnée.
 Confirmée dès sa création (pas d'état « en attente » : aucun paiement en ligne).
+Créée par le client sur le site, ou par la praticienne depuis l'admin (client
+au téléphone ou au salon) : son **Origine** le dit. Créée par la praticienne,
+l'email est facultatif (il faut au moins un email ou un téléphone, voir ADR-0012).
 Peut être réglée par une **Carte cadeau** : elle est alors créée par la
 praticienne depuis la carte.
 Ses états : **Confirmée** → **Annulée**, ou (après le créneau) **Honorée** /
 **No-show**.
 _Avoid_: Rendez-vous, booking, RDV
+
+**Origine**:
+D'où vient une Réservation : `site` (le client a réservé en ligne) ou `salon`
+(la praticienne l'a saisie, y compris depuis une Carte cadeau). Sert à comparer
+les taux de No-show selon l'origine (ADR-0002).
+_Avoid_: Canal, source
 
 **Honorée**:
 État d'une Réservation dont le client s'est présenté. Marquée par la praticienne

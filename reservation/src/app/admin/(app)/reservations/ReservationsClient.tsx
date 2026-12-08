@@ -11,6 +11,7 @@ import {
   type CreneauReport,
 } from "@/lib/actions/reservations-admin";
 import { jourCourtLabel } from "@/lib/calendrier";
+import NouvelleReservation, { type GroupeSoins } from "./NouvelleReservation";
 import {
   PERIODE_DEFAUT,
   PERIODES,
@@ -23,8 +24,10 @@ type Item = {
   jour: string;
   heure: string;
   nom: string;
+  // "" : saisie par la praticienne sans email (ADR-0012), à prévenir par téléphone.
   email: string;
   telephone: string;
+  origine: "site" | "salon";
   prestation: string;
   // Prestation sans la Variante : la valeur du filtre « prestation ».
   prestationBase: string;
@@ -48,6 +51,13 @@ const STATUTS = [
   { valeur: "annulee", label: "Annulée" },
 ] as const;
 type FiltreStatut = (typeof STATUTS)[number]["valeur"];
+
+const ORIGINES = [
+  { valeur: "toutes", label: "Toutes les origines" },
+  { valeur: "site", label: "Site" },
+  { valeur: "salon", label: "Salon" },
+] as const;
+type FiltreOrigine = (typeof ORIGINES)[number]["valeur"];
 
 // Sans accents ni casse ; les espaces sont retirés pour qu'un téléphone se
 // retrouve tapé d'un bloc (« 0761 » trouve « 07 61 04 83 22 »).
@@ -75,10 +85,12 @@ export default function ReservationsClient({
   avenir,
   historique,
   periode,
+  groupes,
 }: {
   avenir: Item[];
   historique: Item[];
   periode: Periode;
+  groupes: GroupeSoins[];
 }) {
   const router = useRouter();
   const [chargement, startTransition] = useTransition();
@@ -87,10 +99,12 @@ export default function ReservationsClient({
   const [prestation, setPrestation] = useState("");
   const [statut, setStatut] = useState<FiltreStatut>("toutes");
   const [carteSeule, setCarteSeule] = useState(false);
+  const [origine, setOrigine] = useState<FiltreOrigine>("toutes");
   const [filtresOuverts, setFiltresOuverts] = useState(false);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [reportId, setReportId] = useState<string | null>(null);
   const [cancelId, setCancelId] = useState<string | null>(null);
+  const [nouvelle, setNouvelle] = useState(false);
 
   const histo = tab === "histo";
   const base = histo ? historique : avenir;
@@ -113,18 +127,20 @@ export default function ReservationsClient({
       (r) =>
         (!prestation || r.prestationBase === prestation) &&
         (!carteSeule || r.carteCadeau !== "") &&
+        (origine === "toutes" || r.origine === origine) &&
         (!histo || statut === "toutes" || r.statut === statut) &&
         (!q ||
           [r.nom, r.email, r.telephone, r.carteCadeau].some((v) =>
             normaliser(v).includes(q),
           )),
     );
-  }, [base, recherche, prestation, carteSeule, histo, statut]);
+  }, [base, recherche, prestation, carteSeule, origine, histo, statut]);
 
   // Filtres repliés sur mobile : leur nombre s'affiche sur le bouton.
   const nbFiltres =
     Number(prestation !== "") +
     Number(carteSeule) +
+    Number(origine !== "toutes") +
     (histo
       ? Number(statut !== "toutes") + Number(periode !== PERIODE_DEFAUT)
       : 0);
@@ -143,6 +159,7 @@ export default function ReservationsClient({
     setPrestation("");
     setStatut("toutes");
     setCarteSeule(false);
+    setOrigine("toutes");
     if (histo && periode !== PERIODE_DEFAUT) changerPeriode(PERIODE_DEFAUT);
   }
 
@@ -173,25 +190,34 @@ export default function ReservationsClient({
             {tab === "avenir" ? "À venir" : "Historique"}
           </h1>
         </div>
-        <div className="flex gap-1.5 rounded-full bg-coffee/[0.06] p-1">
+        <div className="flex flex-wrap items-center gap-2.5">
           <button
             type="button"
-            onClick={() => setTab("avenir")}
-            className={`min-h-11 rounded-full px-[18px] py-2.5 font-sans md:min-h-0 text-[10px] font-bold tracking-[0.14em] uppercase ${
-              tab === "avenir" ? "bg-coffee text-ivory" : "text-clay"
-            }`}
+            onClick={() => setNouvelle(true)}
+            className={`min-h-11 rounded-full bg-sunflower px-[18px] py-2.5 font-sans text-[10px] font-bold tracking-[0.14em] text-coffee uppercase md:min-h-0 ${FOCUS}`}
           >
-            À venir
+            Nouvelle réservation
           </button>
-          <button
-            type="button"
-            onClick={() => setTab("histo")}
-            className={`min-h-11 rounded-full px-[18px] py-2.5 font-sans md:min-h-0 text-[10px] font-bold tracking-[0.14em] uppercase ${
-              tab === "histo" ? "bg-coffee text-ivory" : "text-clay"
-            }`}
-          >
-            Historique
-          </button>
+          <div className="flex gap-1.5 rounded-full bg-coffee/[0.06] p-1">
+            <button
+              type="button"
+              onClick={() => setTab("avenir")}
+              className={`min-h-11 rounded-full px-[18px] py-2.5 font-sans md:min-h-0 text-[10px] font-bold tracking-[0.14em] uppercase ${
+                tab === "avenir" ? "bg-coffee text-ivory" : "text-clay"
+              }`}
+            >
+              À venir
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab("histo")}
+              className={`min-h-11 rounded-full px-[18px] py-2.5 font-sans md:min-h-0 text-[10px] font-bold tracking-[0.14em] uppercase ${
+                tab === "histo" ? "bg-coffee text-ivory" : "text-clay"
+              }`}
+            >
+              Historique
+            </button>
+          </div>
         </div>
       </div>
 
@@ -244,9 +270,7 @@ export default function ReservationsClient({
           id="filtres-reservations"
           className={`${filtresOuverts ? "flex" : "hidden"} mt-3 flex-col gap-3 md:contents`}
         >
-          <div
-            className={`grid gap-2 md:contents ${histo ? "grid-cols-2" : "grid-cols-1"}`}
-          >
+          <div className="grid grid-cols-2 gap-2 md:contents">
             <label className="block min-w-0 md:w-[210px]">
               <span className={ETIQUETTE}>Prestation</span>
               <select
@@ -278,6 +302,22 @@ export default function ReservationsClient({
                 </select>
               </label>
             )}
+            <label
+              className={`block min-w-0 md:w-[190px] ${histo ? "col-span-2" : ""}`}
+            >
+              <span className={ETIQUETTE}>Origine</span>
+              <select
+                value={origine}
+                onChange={(e) => setOrigine(e.target.value as FiltreOrigine)}
+                className={CHAMP}
+              >
+                {ORIGINES.map((o) => (
+                  <option key={o.valeur} value={o.valeur}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+            </label>
             {histo && (
               <label className="col-span-2 block md:hidden">
                 <span className={ETIQUETTE}>Statut</span>
@@ -404,7 +444,7 @@ export default function ReservationsClient({
             {base.length > 0
               ? "Essayez une autre recherche ou effacez les filtres."
               : tab === "avenir"
-                ? "Les nouvelles réservations prises sur le site apparaîtront ici."
+                ? "Les réservations prises sur le site ou saisies ici apparaîtront dans cette liste."
                 : periode === "tout"
                   ? "L'historique se remplira au fil des soins."
                   : "Élargissez la période pour voir les réservations plus anciennes."}
@@ -434,6 +474,22 @@ export default function ReservationsClient({
                     {r.carteCadeau && (
                       <div className="mt-0.5 text-[11.5px] font-bold text-brownred">
                         {r.carteCadeau}
+                      </div>
+                    )}
+                    {!r.email && (
+                      <div className="mt-0.5 text-[11.5px]">
+                        <SansEmail />
+                        {r.telephone && (
+                          <>
+                            {" · "}
+                            <a
+                              href={`tel:${r.telephone}`}
+                              className="text-coffee underline-offset-2 hover:underline"
+                            >
+                              {r.telephone}
+                            </a>
+                          </>
+                        )}
                       </div>
                     )}
                   </div>
@@ -502,12 +558,16 @@ export default function ReservationsClient({
                       {r.telephone}
                     </a>
                   )}
-                  <a
-                    href={`mailto:${r.email}`}
-                    className="text-coffee hover:underline"
-                  >
-                    {r.email}
-                  </a>
+                  {r.email ? (
+                    <a
+                      href={`mailto:${r.email}`}
+                      className="text-coffee hover:underline"
+                    >
+                      {r.email}
+                    </a>
+                  ) : (
+                    <SansEmail />
+                  )}
                 </div>
                 <div className="text-[13px]">
                   {r.prestation}
@@ -584,9 +644,13 @@ export default function ReservationsClient({
               href={detail.telephone ? `tel:${detail.telephone}` : undefined}
             />
             <Ligne
+              label="Origine"
+              valeur={detail.origine === "salon" ? "Salon" : "Site"}
+            />
+            <Ligne
               label="Email"
-              valeur={detail.email}
-              href={`mailto:${detail.email}`}
+              valeur={detail.email || "Sans email : à prévenir par téléphone"}
+              href={detail.email ? `mailto:${detail.email}` : undefined}
               last
             />
           </div>
@@ -628,13 +692,25 @@ export default function ReservationsClient({
 
       {report && <ReportModal item={report} onClose={fermerTout} />}
 
+      {nouvelle && (
+        <NouvelleReservation
+          groupes={groupes}
+          onClose={() => {
+            setNouvelle(false);
+            router.refresh();
+          }}
+        />
+      )}
+
       {cancel && (
         <Modal onClose={fermerTout} maxWidth="420px">
           <div className="font-serif text-2xl">Annuler cette réservation ?</div>
           <p className="mt-2.5 text-[13.5px] leading-[1.6] text-clay">
             {cancel.nom} · {cancel.jour} · {cancel.heure} · {cancel.prestation}.
-            Le créneau redevient disponible et la cliente reçoit
-            l&apos;information.
+            Le créneau redevient disponible
+            {cancel.email
+              ? " et la cliente reçoit l'information."
+              : ". Pas d'email : prévenez-la par téléphone."}
           </p>
           <div className="mt-[22px] flex gap-2.5">
             <button
@@ -659,6 +735,12 @@ export default function ReservationsClient({
       )}
     </div>
   );
+}
+
+// Réservation saisie sans email (ADR-0012) : aucun email ne part, la
+// praticienne prévient la cliente elle-même.
+function SansEmail() {
+  return <span className="font-bold text-brownred">Sans email</span>;
 }
 
 function Ligne({

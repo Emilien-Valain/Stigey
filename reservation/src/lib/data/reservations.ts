@@ -3,15 +3,20 @@ import { dureeLabel, libelleSoin, minutesEntre } from "@/lib/format";
 
 export type Statut = "confirmee" | "annulee" | "honoree" | "no_show";
 
+// ADR-0012 : `site` (réservée en ligne) ou `salon` (saisie par la praticienne).
+export type Origine = "site" | "salon";
+
 export type ReservationAvecPrestation = {
   id: string;
   jour: string;
   heureDebut: string;
   heureFin: string;
   nom: string;
-  email: string;
+  // Null quand la praticienne l'a saisie sans email (ADR-0012).
+  email: string | null;
   telephone: string | null;
   statut: Statut;
+  origine: Origine;
   // « Coiffage – Chignon » quand une Variante a été choisie.
   prestationNom: string;
   // Nom de la Prestation seule, sans la Variante : sert au filtre de l'admin.
@@ -29,9 +34,10 @@ type Row = {
   heure_debut: string;
   heure_fin: string;
   nom: string;
-  email: string;
+  email: string | null;
   telephone: string | null;
   statut: Statut;
+  origine: Origine;
   variante_nom: string | null;
   prix_centimes: number | null;
   prestations: { nom: string } | null;
@@ -39,7 +45,7 @@ type Row = {
 };
 
 const SELECT =
-  "id, jour, heure_debut, heure_fin, nom, email, telephone, statut, variante_nom, prix_centimes, prestations(nom), cartes_cadeaux(numero)";
+  "id, jour, heure_debut, heure_fin, nom, email, telephone, statut, origine, variante_nom, prix_centimes, prestations(nom), cartes_cadeaux(numero)";
 
 function toReservation(row: Row): ReservationAvecPrestation {
   return {
@@ -51,6 +57,7 @@ function toReservation(row: Row): ReservationAvecPrestation {
     email: row.email,
     telephone: row.telephone,
     statut: row.statut,
+    origine: row.origine,
     prestationNom: libelleSoin(row.prestations?.nom ?? "", row.variante_nom),
     prestationBase: row.prestations?.nom ?? "",
     // La durée réservée, pas celle du catalogue : elle ne bouge pas si la

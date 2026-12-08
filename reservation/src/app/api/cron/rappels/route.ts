@@ -27,7 +27,9 @@ export async function GET(request: NextRequest) {
     .select("id, jour, heure_debut, heure_fin, nom, email, ics_sequence, variante_nom, prestations(nom)")
     .eq("jour", jourCible)
     .eq("statut", "confirmee")
-    .eq("rappel_envoye", false);
+    .eq("rappel_envoye", false)
+    // Sans email, rien ne part (ADR-0012) : ne pas marquer un rappel jamais envoyé.
+    .not("email", "is", null);
 
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });

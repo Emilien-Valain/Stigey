@@ -25,6 +25,9 @@ export default async function AujourdhuiPage() {
       nom: r.nom,
       prestation: r.prestationNom,
       duree: r.dureeLabel,
+      // Pas d'email (ADR-0012) : le téléphone s'affiche pour la prévenir.
+      sansEmail: r.email === null,
+      telephone: r.telephone ?? "",
       statutLabel: label,
       aQualifier,
     };

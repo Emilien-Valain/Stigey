@@ -4,7 +4,23 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { calculerCreneaux } from "@/lib/creneaux";
 import { toISODate } from "@/lib/calendrier";
-import { envoyerAnnulation, envoyerReport } from "@/lib/notify/reservation-emails";
+import {
+  envoyerAnnulation,
+  envoyerConfirmation,
+  envoyerReport,
+} from "@/lib/notify/reservation-emails";
+import { estPraticienneConnectee } from "@/lib/supabase/praticienne";
+import { heuresLibres } from "@/lib/creneaux-admin";
+import {
+  CONTACT_MANQUANT,
+  aujourdhuiAParis,
+  dateIsoValide,
+  heureValide,
+  texte,
+  validerContact,
+} from "@/lib/saisie-admin";
+import { uuidValide } from "@/lib/validation";
+import { NON_CONNECTEE } from "./resultat";
 import { estDeadlock } from "@/lib/db-erreurs";
 import { dureeReservable } from "@/lib/data/durees";
 import { libelleSoin, minutesEntre } from "@/lib/format";
@@ -270,4 +286,137 @@ export async function listerCreneauxPourReport(
   }
 
   return resultats;
+}
+
+// ============================================== Nouvelle réservation (ADR-0012)
+// La praticienne saisit une Réservation pour un client au téléphone ou au
+// salon : Prestation active du catalogue, Créneau calculé (ADR-0006), email
+// facultatif. Chaque action revérifie la session et valide ses entrées (les
+// paramètres sont `unknown` : une Server Action est joignable en POST direct).
+
+const SOIN_INTROUVABLE = "Ce soin n'est plus proposé : rechargez la page.";
+const VARIANTE_A_CHOISIR = "Choisissez une variante pour ce soin.";
+const JOUR_PASSE = "Ce jour est déjà passé.";
+const MESSAGE_GENERIQUE = "Une erreur est survenue. Réessayez dans un instant.";
+
+export type ResultatCreneaux = { error?: string; heures?: string[] };
+
+export async function listerCreneauxPourNouvelleReservation(
+  prestationId: unknown,
+  varianteId: unknown,
+  jour: unknown,
+): Promise<ResultatCreneaux> {
+  const supabase = await createClient();
+  if (!(await estPraticienneConnectee(supabase))) return NON_CONNECTEE;
+  if (!uuidValide(prestationId)) return { error: SOIN_INTROUVABLE };
+  if (varianteId !== null && varianteId !== undefined && !uuidValide(varianteId)) {
+    return { error: VARIANTE_A_CHOISIR };
+  }
+  if (!dateIsoValide(jour)) return { error: "Date invalide." };
+  if (jour < aujourdhuiAParis()) return { error: JOUR_PASSE };
+
+  // Lecture RLS de la praticienne : elle voit aussi les soins inactifs, que
+  // la création refusera ; l'UI ne les propose pas.
+  const duree = await dureeReservable(supabase, prestationId, varianteId ?? null);
+  if (duree === null) return { error: varianteId ? SOIN_INTROUVABLE : VARIANTE_A_CHOISIR };
+
+  return { heures: await heuresLibres(supabase, jour, duree) };
+}
+
+// conflit : le Créneau vient d'être pris (23P01, ADR-0001) ; l'UI recharge
+// les Créneaux en gardant la saisie.
+export type ResultatNouvelleReservation = { error?: string; conflit?: boolean };
+
+function messageCreation(message: string): string {
+  if (message.includes("prestation_introuvable")) return SOIN_INTROUVABLE;
+  if (message.includes("variante_invalide")) return VARIANTE_A_CHOISIR;
+  if (message.includes("jour_passe")) return JOUR_PASSE;
+  if (message.includes("contact_manquant")) return CONTACT_MANQUANT;
+  if (message.includes("coordonnees_incompletes")) return "Le nom du client est nécessaire.";
+  return MESSAGE_GENERIQUE;
+}
+
+type ReservationCreee = {
+  id: string;
+  jour: string;
+  heure_debut: string;
+  heure_fin: string;
+  nom: string;
+  email: string | null;
+  telephone: string | null;
+  ics_sequence: number;
+  variante_nom: string | null;
+};
+
+export async function creerReservationAdmin(
+  input: unknown,
+): Promise<ResultatNouvelleReservation> {
+  const supabase = await createClient();
+  // getUser() valide la session et donne la praticienne à qui rattacher la
+  // Réservation (ADR-0001).
+  const { data: auth, error: authError } = await supabase.auth.getUser();
+  if (authError || !auth.user) return NON_CONNECTEE;
+  if (typeof input !== "object" || input === null) return { error: "Formulaire invalide." };
+  const brut = input as Record<string, unknown>;
+
+  if (!uuidValide(brut.prestationId)) return { error: SOIN_INTROUVABLE };
+  const varianteId = brut.varianteId ?? null;
+  if (varianteId !== null && !uuidValide(varianteId)) return { error: VARIANTE_A_CHOISIR };
+  if (!dateIsoValide(brut.jour)) return { error: "Date invalide." };
+  if (brut.jour < aujourdhuiAParis()) return { error: JOUR_PASSE };
+  if (!heureValide(brut.heure)) return { error: "Choisissez un créneau." };
+  const nom = texte(brut.nom);
+  if (!nom) return { error: "Le nom du client est nécessaire." };
+  const contact = validerContact(brut.email, brut.telephone);
+  if ("error" in contact) return contact;
+
+  const creer = () =>
+    supabase
+      .rpc("creer_reservation_admin", {
+        p_prestation_id: brut.prestationId,
+        p_variante_id: varianteId,
+        p_praticienne_id: auth.user.id,
+        p_jour: brut.jour,
+        p_heure_debut: brut.heure,
+        p_nom: nom,
+        p_email: contact.email,
+        p_telephone: contact.telephone,
+      })
+      .single<ReservationCreee>();
+
+  let resultat = await creer();
+  // Deadlock sous vraie concurrence : transitoire, on retente une fois.
+  if (resultat.error && estDeadlock(resultat.error)) resultat = await creer();
+
+  const { data, error } = resultat;
+  if (error) {
+    if (error.code === "23P01") return { conflit: true };
+    if (error.code === "23514") return { error: "Adresse email invalide." };
+    return { error: messageCreation(error.message ?? "") };
+  }
+
+  revalider();
+
+  const { data: prestation } = await supabase
+    .from("prestations")
+    .select("nom")
+    .eq("id", brut.prestationId)
+    .single();
+
+  // Pas de notification à la praticienne : c'est elle qui crée (ADR-0012).
+  // Sans email, envoyerConfirmation ne fait rien. Best-effort mais attendu :
+  // un runtime serverless peut couper une promesse laissée en arrière-plan.
+  await envoyerConfirmation({
+    id: data.id,
+    jour: data.jour,
+    heureDebut: data.heure_debut,
+    heureFin: data.heure_fin,
+    nom: data.nom,
+    email: data.email,
+    telephone: data.telephone,
+    icsSequence: data.ics_sequence,
+    prestationNom: libelleSoin(prestation?.nom ?? "", data.variante_nom),
+  });
+
+  return {};
 }

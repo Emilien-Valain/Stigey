@@ -11,6 +11,8 @@ type Item = {
   nom: string;
   prestation: string;
   duree: string;
+  sansEmail: boolean;
+  telephone: string;
   statutLabel: string;
   aQualifier: boolean;
 };
@@ -78,6 +80,22 @@ export default function AujourdhuiList({ items }: { items: Item[] }) {
                 <div className="mt-0.5 text-[12.5px] text-clay">
                   {r.prestation} · {r.duree}
                 </div>
+                {r.sansEmail && (
+                  <div className="mt-0.5 text-[11.5px]">
+                    <span className="font-bold text-brownred">Sans email</span>
+                    {r.telephone && (
+                      <>
+                        {" · "}
+                        <a
+                          href={`tel:${r.telephone}`}
+                          className="text-coffee underline-offset-2 hover:underline"
+                        >
+                          {r.telephone}
+                        </a>
+                      </>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
             <StatusChip label={r.statutLabel} />

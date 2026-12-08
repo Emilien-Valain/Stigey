@@ -141,4 +141,43 @@ test.describe.serial("espace praticienne", () => {
     expect(reponse.status()).toBe(200);
     expect(reponse.headers()["content-type"]).toBe("application/pdf");
   });
+
+  test("nouvelle réservation au téléphone, sans email (ADR-0012)", async ({ page }) => {
+    await page.goto("/admin");
+    await page.getByLabel("Email").fill("praticienne@stigey.fr");
+    await page.getByPlaceholder("••••••••").fill("stigey-dev-2026");
+    await page.getByRole("button", { name: "Se connecter" }).click();
+    await expect(page).toHaveURL(/\/admin\/aujourdhui/);
+
+    const client = `Client e2e ${Date.now()}`;
+    await page.goto("/admin/reservations");
+    await page.getByRole("button", { name: "Nouvelle réservation" }).click();
+    // Le libellé d'un <select> inclut ses options : on vise le formulaire de la
+    // modale pour ne pas attraper le filtre « Tous les soins ».
+    const formulaire = page.locator("form");
+    await formulaire.getByLabel("Soin").selectOption({ label: "Diagnostic du cuir chevelu — 1 h · 40 €" });
+    // Un mardi lointain (ouvert dans le seed) : aucun autre test ne l'occupe.
+    await formulaire.getByLabel("Jour").fill("2095-06-07");
+    const creneaux = page.getByRole("group", { name: "Créneaux libres" });
+    await creneaux.getByRole("button").first().click();
+    await formulaire.getByLabel("Nom du client").fill(client);
+    await formulaire.getByLabel("Téléphone").fill("06 00 00 00 01");
+    await page.getByRole("button", { name: "Créer la réservation" }).click();
+    await expect(page.getByRole("status")).toContainText("prévenir le client par téléphone");
+    await page.getByRole("button", { name: "Fermer" }).click();
+
+    await page.getByPlaceholder("Nom, email, téléphone, carte…").fill(client);
+    await expect(page.getByText("1 réservation")).toBeVisible();
+    await expect(page.getByText("Sans email").filter({ visible: true }).first()).toBeVisible();
+    await page.getByLabel("Origine").selectOption("site");
+    await expect(page.getByText("0 réservation")).toBeVisible();
+    await page.getByLabel("Origine").selectOption("salon");
+    await expect(page.getByText("1 réservation")).toBeVisible();
+
+    // Nettoyage : l'Annulation libère le Créneau pour le run suivant.
+    await page.getByRole("button", { name: "Annuler" }).filter({ visible: true }).first().click();
+    await expect(page.getByText("Pas d'email : prévenez-la par téléphone.")).toBeVisible();
+    await page.getByRole("button", { name: "Confirmer l'annulation" }).click();
+    await expect(page.getByText("Annulée", { exact: true }).filter({ visible: true }).first()).toBeVisible();
+  });
 });

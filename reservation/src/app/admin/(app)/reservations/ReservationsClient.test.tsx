@@ -1,15 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import ReservationsClient, { type ReservationItem } from "./ReservationsClient";
 
 const replace = vi.fn();
-vi.mock("next/navigation", () => ({ useRouter: () => ({ replace }) }));
-// Les actions sont testées contre la base ailleurs : ici, seuls les filtres.
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace, refresh: vi.fn() }) }));
+// Les actions sont testées contre la base ailleurs : ici, l'interface seule.
 vi.mock("@/lib/actions/reservations-admin", () => ({
   annulerReservation: vi.fn(),
   listerCreneauxPourReport: vi.fn(),
   reporterReservation: vi.fn(),
+  listerCreneauxPourNouvelleReservation: vi.fn(),
+  creerReservationAdmin: vi.fn(),
 }));
 
 beforeEach(() => replace.mockClear());
@@ -24,6 +26,7 @@ function resa(id: string, champs: Partial<ReservationItem> = {}): ReservationIte
     nom: "Nadia Ben Salem",
     email: "nadia@mail.fr",
     telephone: "07 61 04 83 22",
+    origine: "site",
     prestation: "Head spa signature",
     prestationBase: "Head spa signature",
     duree: "1 h 15",
@@ -40,11 +43,12 @@ const AVENIR = [
   resa("a1"),
   resa("a2", {
     nom: "Élodie Martin",
-    email: "elodie@mail.fr",
     telephone: "06 11 22 33 44",
     prestation: "Coiffage – Chignon",
     prestationBase: "Coiffage",
     carteCadeau: "Carte cadeau STG-7K4P",
+    origine: "salon",
+    email: "",
   }),
 ];
 const HISTO = [
@@ -57,7 +61,7 @@ const noms = () =>
   [...new Set(screen.queryAllByText(/Nadia|Élodie|Inès|Julie/).map((n) => n.textContent))].sort();
 
 function rendu() {
-  render(<ReservationsClient avenir={AVENIR} historique={HISTO} periode="3m" />);
+  render(<ReservationsClient avenir={AVENIR} historique={HISTO} periode="3m" groupes={[]} />);
 }
 
 describe("filtres des réservations", () => {
@@ -117,5 +121,37 @@ describe("filtres des réservations", () => {
     await userEvent.click(screen.getByRole("button", { name: "Historique" }));
     expect(screen.getByPlaceholderText<HTMLInputElement>(/Nom, email/).value).toBe("ines");
     expect(noms()).toEqual(["Inès Roux"]);
+  });
+});
+
+// ADR-0012 : Réservation saisie par la praticienne sans email.
+describe("réservation sans email et origine", () => {
+  it("affiche « Sans email » et garde le lien tel:, sans lien mailto vide", async () => {
+    rendu();
+    expect(screen.getAllByText("Sans email").length).toBeGreaterThan(0);
+    const liens = screen.getAllByRole("link").map((a) => a.getAttribute("href"));
+    expect(liens).toContain("tel:06 11 22 33 44");
+    expect(liens).not.toContain("mailto:");
+  });
+
+  it("le détail invite à prévenir par téléphone et donne l'origine", async () => {
+    rendu();
+    const lignes = screen.getAllByText("Élodie Martin");
+    const carte = lignes[0].closest("div.rounded-2xl") as HTMLElement;
+    await userEvent.click(within(carte).getByRole("button", { name: "Détail" }));
+    const email = screen.getByText("Sans email : à prévenir par téléphone");
+    // Lignes du détail : la ligne Email et la ligne Origine sont sœurs.
+    const detail = email.parentElement!.parentElement as HTMLElement;
+    expect(within(detail).getByText("Salon")).toBeTruthy();
+  });
+
+  it("le filtre Origine se cumule aux autres et compte comme filtre actif", async () => {
+    rendu();
+    await userEvent.selectOptions(screen.getByLabelText("Origine"), "salon");
+    expect(noms()).toEqual(["Élodie Martin"]);
+    await userEvent.selectOptions(screen.getByLabelText("Origine"), "site");
+    expect(noms()).toEqual(["Nadia Ben Salem"]);
+    await userEvent.click(screen.getByRole("button", { name: "Effacer les filtres" }));
+    expect(noms()).toEqual(["Nadia Ben Salem", "Élodie Martin"].sort());
   });
 });

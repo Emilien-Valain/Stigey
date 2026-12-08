@@ -20,7 +20,9 @@ export type ReservationPourEmail = {
   heureDebut: string;
   heureFin: string;
   nom: string;
-  email: string;
+  // Null : Réservation saisie par la praticienne sans email (ADR-0012). Aucun
+  // email client ne part alors ; la praticienne prévient par téléphone.
+  email: string | null;
   telephone?: string | null;
   icsSequence: number;
   prestationNom: string;
@@ -74,11 +76,15 @@ function creneauBox(label: string, sousTexte?: string): string {
 // l'email/l'invitation échoue à partir (clé Resend absente, domaine non
 // vérifié, panne réseau...). Jamais remonté comme une erreur de réservation.
 async function envoyer(params: {
-  to: string;
+  to: string | null;
   subject: string;
   html: string;
   ics?: { contenu: string; methode: "REQUEST" | "CANCEL" };
 }) {
+  if (!params.to) {
+    console.info(`[email] pas d'adresse (client sans email) — email "${params.subject}" non envoyé.`);
+    return;
+  }
   const client = getResendClient();
   if (!client) {
     console.info(`[email] Resend non configuré (RESEND_API_KEY absente) — email "${params.subject}" à ${params.to} non envoyé.`);
@@ -168,7 +174,7 @@ export async function envoyerNotificationPraticienne(r: ReservationPourEmail) {
       <p>Bonjour ${praticienneNom().split(" ")[0]},</p>
       <p>Une nouvelle réservation vient d'arriver :</p>
       ${creneauBox(creneauLabel(r.jour, r.heureDebut), r.prestationNom)}
-      <p style="margin:0;">${r.nom}<br>${r.email}${r.telephone ? `<br>${r.telephone}` : ""}</p>${r.carteCadeauNumero ? `
+      <p style="margin:0;">${r.nom}<br>${r.email ?? "Sans email"}${r.telephone ? `<br>${r.telephone}` : ""}</p>${r.carteCadeauNumero ? `
       <p>Réglé par carte cadeau n° <strong>${r.carteCadeauNumero}</strong>.</p>` : ""}
       <p>Invitation calendrier en pièce jointe.</p>
     `),
