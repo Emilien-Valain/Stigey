@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { getCategories, getPrestations } from "@/lib/data/prestations";
+import { venteEnLigneOuverte } from "@/lib/vente-en-ligne";
 import { grouperParCategorie } from "@/lib/catalogue";
 
 export const metadata: Metadata = {
@@ -11,6 +12,7 @@ export const metadata: Metadata = {
 };
 
 export default async function PrestationsPage() {
+  const offrir = venteEnLigneOuverte();
   const [categories, prestations] = await Promise.all([
     getCategories(),
     getPrestations(),
@@ -133,7 +135,7 @@ export default async function PrestationsPage() {
                     >
                       Réserver ce soin
                     </Link>
-                    {p.offrable && (
+                    {offrir && p.offrable && (
                       <Link
                         href={`/carte-cadeau?prestation=${p.id}`}
                         className={`mt-2 block rounded-full border py-3 text-center font-sans text-[10.5px] font-bold tracking-[0.16em] text-coffee uppercase transition-colors duration-200 active:scale-[0.97] ${

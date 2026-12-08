@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { notFound } from "next/navigation";
+import { venteEnLigneOuverte } from "@/lib/vente-en-ligne";
 
 export const metadata: Metadata = {
   title: "Merci — Carte cadeau Stigey",
@@ -9,6 +11,7 @@ export const metadata: Metadata = {
 // Page de retour de Stripe Checkout (success_url). La carte n'existe qu'une
 // fois le webhook reçu (ADR-0011) : on n'affiche donc rien de la commande ici.
 export default function CarteCadeauMerciPage() {
+  if (!venteEnLigneOuverte()) notFound();
   return (
     <main>
       <section className="bg-coffee px-5 pt-8 pb-6 text-center md:px-12 md:pt-11 md:pb-14 md:text-left">

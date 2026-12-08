@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { venteEnLigneOuverte } from "@/lib/vente-en-ligne";
 import { getCategories, getPrestations } from "@/lib/data/prestations";
 import FormulaireCarteCadeau from "./FormulaireCarteCadeau";
 
@@ -13,6 +15,7 @@ export default async function CarteCadeauPage({
 }: {
   searchParams: Promise<{ prestation?: string | string[] }>;
 }) {
+  if (!venteEnLigneOuverte()) notFound();
   const { prestation } = await searchParams;
   const [categories, prestations] = await Promise.all([getCategories(), getPrestations()]);
   // Voir CONTEXT.md : Offrable. Les autres soins restent réservables, pas offrables.

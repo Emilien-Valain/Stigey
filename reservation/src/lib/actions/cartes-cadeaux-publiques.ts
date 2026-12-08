@@ -5,6 +5,7 @@ import { getPrestation } from "@/lib/data/prestations";
 import { libelleSoin } from "@/lib/format";
 import { urlSite } from "@/lib/notify/carte-cadeau-emails";
 import { getStripe, type MetadonneesCarte } from "@/lib/stripe";
+import { venteEnLigneOuverte } from "@/lib/vente-en-ligne";
 import { emailValide, uuidValide } from "@/lib/validation";
 
 // Bornes des champs libres : elles tiennent sous la limite Stripe de 500
@@ -96,6 +97,10 @@ async function soinVendable(
 // la page de paiement. La carte n'est créée qu'au webhook, une fois le
 // paiement confirmé (ADR-0011).
 export async function demarrerAchatCarteCadeau(input: AchatCarteInput): Promise<Resultat> {
+  // Stripe pas encore configuré : l'achat en ligne est fermé, même en POST direct.
+  if (!venteEnLigneOuverte()) {
+    return { erreur: "L'achat en ligne n'est pas encore ouvert. Appelez le salon pour offrir un soin." };
+  }
   const achat = valider(input);
   if ("erreur" in achat) return achat;
 

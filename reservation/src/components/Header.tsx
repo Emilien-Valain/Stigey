@@ -12,9 +12,11 @@ const NAV = [
   { href: "/contact", label: "Contact" },
 ];
 
-export default function Header() {
+// `carteCadeau` : achat en ligne ouvert (venteEnLigneOuverte, lu par le layout).
+export default function Header({ carteCadeau = true }: { carteCadeau?: boolean }) {
   const pathname = usePathname();
   const [ouvert, setOuvert] = useState(false);
+  const nav = carteCadeau ? NAV : NAV.filter((item) => item.href !== "/carte-cadeau");
 
   return (
     <header className="sticky top-0 z-50 bg-coffee/90 backdrop-blur-md">
@@ -31,7 +33,7 @@ export default function Header() {
         </Link>
 
         <nav className="hidden items-center gap-7 md:flex">
-          {NAV.map((item) => (
+          {nav.map((item) => (
             <Link
               key={item.href}
               href={item.href}
@@ -81,7 +83,7 @@ export default function Header() {
 
       {ouvert && (
         <nav id="menu-mobile" className="border-t border-ivory/10 px-5 pt-2 pb-6 md:hidden">
-          {NAV.map((item) => (
+          {nav.map((item) => (
             <Link
               key={item.href}
               href={item.href}

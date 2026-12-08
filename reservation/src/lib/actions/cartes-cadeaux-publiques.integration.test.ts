@@ -5,7 +5,7 @@
 // Seul Stripe est simulé : aucun appel réseau à l'API Stripe.
 import { randomUUID } from "node:crypto";
 import { Client } from "pg";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AchatCarteInput } from "@/lib/carte-cadeau/types";
 
 const { creerSession } = vi.hoisted(() => ({ creerSession: vi.fn() }));
@@ -82,7 +82,12 @@ afterAll(async () => {
 beforeEach(() => {
   creerSession.mockReset();
   creerSession.mockResolvedValue({ url: "https://checkout.stripe.com/c/pay/cs_test_x" });
+  // Achat en ligne ouvert (venteEnLigneOuverte) : Stripe lui-même est simulé.
+  vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_factice");
+  vi.stubEnv("STRIPE_WEBHOOK_SECRET", "whsec_factice");
 });
+
+afterEach(() => vi.unstubAllEnvs());
 
 function achat(changements: Partial<AchatCarteInput> = {}): AchatCarteInput {
   return {
@@ -99,6 +104,15 @@ function achat(changements: Partial<AchatCarteInput> = {}): AchatCarteInput {
 }
 
 describe("demarrerAchatCarteCadeau", () => {
+  it("refuse tant que Stripe n'est pas configuré, sans appeler Stripe", async () => {
+    vi.stubEnv("STRIPE_SECRET_KEY", "");
+    const resultat = await demarrerAchatCarteCadeau(achat());
+    expect(resultat).toEqual({
+      erreur: "L'achat en ligne n'est pas encore ouvert. Appelez le salon pour offrir un soin.",
+    });
+    expect(creerSession).not.toHaveBeenCalled();
+  });
+
   it("crée une session Checkout au prix lu en base et renvoie son URL", async () => {
     const resultat = await demarrerAchatCarteCadeau(achat());
 

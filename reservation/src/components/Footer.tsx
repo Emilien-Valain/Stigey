@@ -1,7 +1,8 @@
 import Link from "next/link";
 import Image from "next/image";
 
-export default function Footer() {
+// `carteCadeau` : achat en ligne ouvert (venteEnLigneOuverte, lu par le layout).
+export default function Footer({ carteCadeau = true }: { carteCadeau?: boolean }) {
   return (
     <footer className="bg-brownred px-5 pt-9 pb-10 text-[#f6e3d6] md:px-12 md:pt-14 md:pb-11">
       <div className="mx-auto flex max-w-5xl flex-col items-center gap-8 text-center md:grid md:grid-cols-3 md:items-start md:gap-12 md:text-left">
@@ -49,12 +50,14 @@ export default function Footer() {
             >
               Les soins
             </Link>
-            <Link
-              href="/carte-cadeau"
-              className="text-[13.5px] text-[#f3d4cf] transition-colors duration-200 hover:text-ivory"
-            >
-              Carte cadeau
-            </Link>
+            {carteCadeau && (
+              <Link
+                href="/carte-cadeau"
+                className="text-[13.5px] text-[#f3d4cf] transition-colors duration-200 hover:text-ivory"
+              >
+                Carte cadeau
+              </Link>
+            )}
             <Link
               href="/a-propos"
               className="text-[13.5px] text-[#f3d4cf] transition-colors duration-200 hover:text-ivory"

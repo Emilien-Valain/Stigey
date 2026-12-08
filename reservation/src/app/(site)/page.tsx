@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { getCategories, getPrestations } from "@/lib/data/prestations";
+import { venteEnLigneOuverte } from "@/lib/vente-en-ligne";
 import { grouperParCategorie } from "@/lib/catalogue";
 
 // Section "Nos prestations" (7 cards en dur) masquée pour l'instant : passer à true pour la réafficher.
@@ -290,29 +291,31 @@ export default async function Home() {
       </section>
 
       {/* ================= CARTE CADEAU ================= */}
-      <section className="bg-ivory px-5 pb-[34px] md:px-12 md:pb-[70px]">
-        <div className="rounded-[30px] bg-cottonrose px-[22px] py-8 text-coffee md:flex md:items-center md:justify-between md:gap-12 md:rounded-[40px] md:px-[52px] md:py-14">
-          <div className="md:max-w-[560px]">
-            <div className="text-[9.5px] font-bold tracking-[0.22em] text-brownred uppercase md:text-[10px] md:tracking-[0.24em]">
-              Carte cadeau
+      {venteEnLigneOuverte() && (
+        <section className="bg-ivory px-5 pb-[34px] md:px-12 md:pb-[70px]">
+          <div className="rounded-[30px] bg-cottonrose px-[22px] py-8 text-coffee md:flex md:items-center md:justify-between md:gap-12 md:rounded-[40px] md:px-[52px] md:py-14">
+            <div className="md:max-w-[560px]">
+              <div className="text-[9.5px] font-bold tracking-[0.22em] text-brownred uppercase md:text-[10px] md:tracking-[0.24em]">
+                Carte cadeau
+              </div>
+              <h2 className="mt-2.5 font-serif text-[27px] leading-[1.1] font-normal md:mt-4 md:text-[44px] md:leading-[1.08]">
+                Offrez un soin Stigey
+              </h2>
+              <p className="mt-2.5 text-[13.5px] leading-[1.65] text-coffee/80 md:mt-[18px] md:text-[15px] md:leading-[1.75]">
+                Choisissez le soin, payez en ligne et recevez la carte à imprimer par email.
+                Valable 6 mois : la personne qui la reçoit appelle le salon pour prendre
+                rendez-vous.
+              </p>
             </div>
-            <h2 className="mt-2.5 font-serif text-[27px] leading-[1.1] font-normal md:mt-4 md:text-[44px] md:leading-[1.08]">
-              Offrez un soin Stigey
-            </h2>
-            <p className="mt-2.5 text-[13.5px] leading-[1.65] text-coffee/80 md:mt-[18px] md:text-[15px] md:leading-[1.75]">
-              Choisissez le soin, payez en ligne et recevez la carte à imprimer par email.
-              Valable 6 mois : la personne qui la reçoit appelle le salon pour prendre
-              rendez-vous.
-            </p>
+            <Link
+              href="/carte-cadeau"
+              className="mt-6 block shrink-0 rounded-full bg-coffee px-8 py-4 text-center font-sans text-[11px] font-bold tracking-[0.16em] text-ivory uppercase transition-all duration-200 hover:bg-coffee/85 active:scale-[0.97] md:mt-0 md:inline-block md:px-9 md:py-[18px]"
+            >
+              Offrir une carte cadeau
+            </Link>
           </div>
-          <Link
-            href="/carte-cadeau"
-            className="mt-6 block shrink-0 rounded-full bg-coffee px-8 py-4 text-center font-sans text-[11px] font-bold tracking-[0.16em] text-ivory uppercase transition-all duration-200 hover:bg-coffee/85 active:scale-[0.97] md:mt-0 md:inline-block md:px-9 md:py-[18px]"
-          >
-            Offrir une carte cadeau
-          </Link>
-        </div>
-      </section>
+        </section>
+      )}
 
       {/* ================= À PROPOS TEASER ================= */}
       <section className="bg-ivory px-5 pb-9 md:px-12 md:pb-20">
