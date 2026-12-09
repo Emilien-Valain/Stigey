@@ -1,6 +1,5 @@
 import { getReservationsAvenir, getReservationsHistorique } from "@/lib/data/reservations";
 import { getCategories, getPrestations } from "@/lib/data/prestations";
-import { getPourcentagesEnCours } from "@/lib/data/promotions-en-cours";
 import { jourCourtLabel } from "@/lib/calendrier";
 import { heureLabel } from "@/lib/format";
 import { prixDuJourLabel, prixFigeLabel } from "@/lib/promotion/libelle";
@@ -49,13 +48,12 @@ export default async function ReservationsPage({
   const { periode: brut } = await searchParams;
   const periode = lirePeriode(brut);
 
-  const [avenir, historique, categories, prestations, pourcentages] =
+  const [avenir, historique, categories, prestations] =
     await Promise.all([
       getReservationsAvenir(),
       getReservationsHistorique(debutPeriode(periode)),
       getCategories(),
       getPrestations(),
-      getPourcentagesEnCours(),
     ]);
 
   // Soins actifs pour la Nouvelle réservation, dans l'ordre de la praticienne,
@@ -67,7 +65,7 @@ export default async function ReservationsPage({
       soins: prestations
         .filter((p) => p.categorieId === c.id)
         .map((p) => {
-          const pct = pourcentages.get(p.id);
+          const pct = p.promotion?.pourcentage;
           return {
             id: p.id,
             nom: p.nom,

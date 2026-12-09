@@ -1,6 +1,5 @@
 import { getCartesCadeaux } from "@/lib/data/cartes-cadeaux";
 import { getPrestations } from "@/lib/data/prestations";
-import { getPourcentagesEnCours } from "@/lib/data/promotions-en-cours";
 import { dateLongue } from "@/lib/carte-cadeau/pdf";
 import { prixDuJourLabel, prixFigeLabel } from "@/lib/promotion/libelle";
 import type { EtatCarte } from "@/lib/carte-cadeau/types";
@@ -20,10 +19,9 @@ const DATE_ENVOI = new Intl.DateTimeFormat("fr-FR", {
 });
 
 export default async function CartesCadeauxPage() {
-  const [cartes, prestations, pourcentages] = await Promise.all([
+  const [cartes, prestations] = await Promise.all([
     getCartesCadeaux(),
     getPrestations(),
-    getPourcentagesEnCours(),
   ]);
 
   const items: CarteItem[] = [...cartes]
@@ -50,7 +48,7 @@ export default async function CartesCadeauxPage() {
   const soins: SoinOffrable[] = prestations
     .filter((p) => p.offrable)
     .map((p) => {
-      const pct = pourcentages.get(p.id);
+      const pct = p.promotion?.pourcentage;
       const prix = p.prixCentimes === null ? p.prix : prixDuJourLabel(p.prixCentimes, pct);
       return {
         id: p.id,

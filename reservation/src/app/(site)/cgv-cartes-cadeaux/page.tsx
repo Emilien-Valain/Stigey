@@ -63,8 +63,9 @@ export default function CgvCartesCadeauxPage() {
               L&apos;acheteur dispose de 14 jours à partir de l&apos;achat pour se rétracter, à
               condition que la carte n&apos;ait pas été utilisée. Il suffit d&apos;en faire la
               demande au salon par téléphone ou par e-mail. Le remboursement est fait sur le moyen
-              de paiement utilisé. Après ces 14 jours, ou une fois la carte utilisée, aucun
-              remboursement n&apos;est possible.
+              de paiement utilisé, au prix réellement payé : une carte achetée pendant une
+              promotion est remboursée au prix réduit. Après ces 14 jours, ou une fois la carte
+              utilisée, aucun remboursement n&apos;est possible.
             </p>
           </section>
           <section>
