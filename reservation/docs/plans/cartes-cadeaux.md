@@ -17,9 +17,13 @@ et la section de la tâche suffit.
   Postgres local (`npm run db:test:start`), jamais de mock de la base.
 - Avant de rendre la main : `npm run typecheck && npm run lint && npm test` au vert.
 - Mise en place du worktree : il peut partir d'un vieux commit. Faire d'abord
-  `git merge --ff-only main`. Puis, dans `reservation/` : liens symboliques vers
-  `/home/richard/Projects/Stigey/reservation/node_modules` et `.tools-venv` (le hook
-  semgrep en a besoin), copie de `.env.local` (jamais commitée), `npx next typegen`.
+  `git merge --ff-only main`. Puis, dans `reservation/` : lien symbolique vers
+  `/home/richard/Projects/Stigey/reservation/.tools-venv` (le hook semgrep en a
+  besoin), **copie** (pas un lien) de `node_modules` avec
+  `cp -a --reflink=auto /home/richard/Projects/Stigey/reservation/node_modules .`
+  (Turbopack refuse un `node_modules` hors du projet : `next build` et donc
+  `npm run test:e2e` échouent avec un lien), copie de `.env.local` (jamais
+  commitée), `npx next typegen`.
 - Base locale partagée (Supabase déjà démarrée) : ne jamais lancer `supabase db
   reset` ni `supabase stop` ; appliquer une nouvelle migration avec
   `npx supabase migration up`. Les tests doivent créer leurs propres données et ne

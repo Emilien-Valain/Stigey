@@ -34,9 +34,12 @@ ce fichier et la section de la tâche suffit.
   mock de la base.
 - Avant de rendre la main : `npm run typecheck && npm run lint && npm test` au vert.
 - Mise en place du worktree : faire d'abord `git merge --ff-only main`. Puis, dans
-  `reservation/` : liens symboliques vers
-  `/home/richard/Projects/Stigey/reservation/node_modules` et `.tools-venv`, copie
-  de `.env.local` (jamais commitée), `npx next typegen`.
+  `reservation/` : lien symbolique vers
+  `/home/richard/Projects/Stigey/reservation/.tools-venv`, **copie** (pas un lien)
+  de `node_modules` avec `cp -a --reflink=auto
+  /home/richard/Projects/Stigey/reservation/node_modules .` (Turbopack refuse un
+  `node_modules` hors du projet : `next build` et `npm run test:e2e` échouent avec
+  un lien), copie de `.env.local` (jamais commitée), `npx next typegen`.
 - Base locale partagée : ne jamais lancer `supabase db reset` ni `supabase stop` ;
   appliquer une migration avec `npx supabase migration up`. Les tests créent leurs
   propres données.

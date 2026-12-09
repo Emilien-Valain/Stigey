@@ -27,17 +27,17 @@ const MOIS = [
 ];
 
 let db: Client;
-let categorieId: string;
 let prestationId: string;
 
 test.beforeAll(async () => {
   db = new Client({ connectionString: CONNECTION_STRING });
   await db.connect();
+  // Une catégorie existante du seed : en créer une ici ferait échouer, en
+  // parallèle, le test d'admin qui réordonne la liste complète des catégories.
   const cat = await db.query(
-    `insert into categories_prestations (nom) values ($1) returning id`,
-    [`Promo e2e ${suffixe}`],
+    `select id from categories_prestations where actif order by ordre limit 1`,
   );
-  categorieId = cat.rows[0].id;
+  const categorieId: string = cat.rows[0].id;
   // En valeur : la pastille de la promotion coexiste avec « Coup de cœur ».
   const p = await db.query(
     `insert into prestations (nom, categorie_id, duree_minutes, prix_centimes, mise_en_avant,
@@ -57,7 +57,6 @@ test.afterAll(async () => {
     [prestationId],
   );
   await db.query(`delete from prestations where id = $1`, [prestationId]);
-  await db.query(`delete from categories_prestations where id = $1`, [categorieId]);
   await db.end();
 });
 
