@@ -10,6 +10,7 @@ const NAV = [
   { href: "/admin/reservations", label: "Réservations" },
   { href: "/admin/cartes-cadeaux", label: "Cartes cadeaux" },
   { href: "/admin/prestations", label: "Prestations" },
+  { href: "/admin/promotions", label: "Promotions" },
   { href: "/admin/disponibilites", label: "Disponibilités récurrentes" },
   { href: "/admin/indisponibilites", label: "Indisponibilités" },
   { href: "/admin/reglages", label: "Réglages" },
