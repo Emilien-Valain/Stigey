@@ -110,3 +110,25 @@ describe("envoi de la carte par email", () => {
     expect(screen.getByRole("status").textContent).toContain("Aucun email envoyé");
   });
 });
+
+// ADR-0013 : prix figé avec la promotion ; vente au salon au prix du jour.
+describe("promotions", () => {
+  const PRIX_PROMO = "32 € (au lieu de 40 €, Offre de janvier)";
+
+  it("la liste et le détail affichent le prix payé, le prix initial et la promotion", async () => {
+    render(<CartesCadeauxClient cartes={[{ ...carte("valide"), prix: PRIX_PROMO }]} soins={[]} />);
+    expect(screen.getAllByText(PRIX_PROMO).length).toBeGreaterThan(0);
+
+    await userEvent.click(screen.getAllByRole("button", { name: /STG-7K4P|Détail/i })[0]);
+    expect(screen.getByText(`Head spa · ${PRIX_PROMO}`)).toBeTruthy();
+  });
+
+  it("la vente au salon propose le soin au prix du jour", async () => {
+    const soins: SoinOffrable[] = [
+      { id: "p1", nom: "Head spa", tarif: "1 h · 38 € (au lieu de 45 €, -15 %)", variantes: [] },
+    ];
+    render(<CartesCadeauxClient cartes={[]} soins={soins} />);
+    await userEvent.click(screen.getByRole("button", { name: /Vendre une carte/i }));
+    expect(screen.getByRole("option", { name: "Head spa — 1 h · 38 € (au lieu de 45 €, -15 %)" })).toBeTruthy();
+  });
+});

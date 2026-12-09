@@ -55,6 +55,10 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await db.query(`delete from cartes_cadeaux where prestation_id = $1`, [prestationId]);
+  await db.query(
+    `delete from promotions where id in (select promotion_id from promotions_prestations where prestation_id = $1)`,
+    [prestationId],
+  );
   await db.query(`delete from prestations where id = $1`, [prestationId]);
   await db.query(`delete from categories_prestations where id = $1`, [categorieId]);
   await db.end();
@@ -67,7 +71,11 @@ beforeEach(() => {
 
 function evenement(
   sessionId: string,
-  { type = "checkout.session.completed", paymentStatus = "paid" }: { type?: string; paymentStatus?: string } = {},
+  {
+    type = "checkout.session.completed",
+    paymentStatus = "paid",
+    metadata = {},
+  }: { type?: string; paymentStatus?: string; metadata?: Record<string, string> } = {},
 ) {
   return JSON.stringify({
     id: `evt_${randomUUID()}`,
@@ -87,6 +95,7 @@ function evenement(
           acheteur_telephone: "",
           beneficiaire_nom: "Julie Martin",
           offert_par: "Marie",
+          ...metadata,
         },
       },
     },
@@ -103,7 +112,8 @@ function requete(corps: string, signature = stripe.webhooks.generateTestHeaderSt
 
 async function cartesDeLaSession(sessionId: string) {
   const { rows } = await db.query(
-    `select numero, prix_centimes, acheteur_telephone, carte_envoyee_le from cartes_cadeaux
+    `select numero, prix_centimes, prix_initial_centimes, promotion_id, acheteur_telephone, carte_envoyee_le
+     from cartes_cadeaux
      where stripe_checkout_session_id = $1`,
     [sessionId],
   );
@@ -194,5 +204,56 @@ describe("POST /api/stripe/webhook", () => {
 
     expect((await POST(requete(altere, signature))).status).toBe(400);
     expect(await cartesDeLaSession(sessionId)).toHaveLength(0);
+  });
+
+  describe("promotion (ADR-0013)", () => {
+    // Promotion déjà terminée au moment du webhook : la carte garde quand même
+    // le prix payé et la promotion transmise par le Checkout.
+    async function promotionTerminee() {
+      const { rows } = await db.query(
+        `insert into promotions (nom, pourcentage, debut, fin)
+         values ('Offre webhook', 20, current_date - 10, current_date - 5) returning id`,
+      );
+      await db.query(`insert into promotions_prestations (promotion_id, prestation_id) values ($1, $2)`, [
+        rows[0].id,
+        prestationId,
+      ]);
+      return rows[0].id as string;
+    }
+
+    it("fige la promotion et le prix initial des métadonnées, au montant payé", async () => {
+      const promotionId = await promotionTerminee();
+      const sessionId = `cs_test_${randomUUID()}`;
+      const corps = evenement(sessionId, {
+        metadata: { promotion_id: promotionId, prix_initial_centimes: "6000" },
+      });
+
+      expect((await POST(requete(corps))).status).toBe(200);
+      const [carte] = await cartesDeLaSession(sessionId);
+      expect(carte.prix_centimes).toBe(5500);
+      expect(carte.prix_initial_centimes).toBe(6000);
+      expect(carte.promotion_id).toBe(promotionId);
+    });
+
+    it("sans promotion dans les métadonnées : ni prix initial ni promotion", async () => {
+      const sessionId = `cs_test_${randomUUID()}`;
+      expect((await POST(requete(evenement(sessionId)))).status).toBe(200);
+      const [carte] = await cartesDeLaSession(sessionId);
+      expect(carte.prix_initial_centimes).toBeNull();
+      expect(carte.promotion_id).toBeNull();
+    });
+
+    it.each([
+      ["identifiant malformé", { promotion_id: "pas-un-uuid", prix_initial_centimes: "6000" }],
+      ["prix initial absent", { promotion_id: randomUUID(), prix_initial_centimes: "" }],
+      ["prix initial invalide", { promotion_id: randomUUID(), prix_initial_centimes: "abc" }],
+    ])("métadonnées de promotion invalides (%s) : ignorées", async (_cas, metadata) => {
+      const sessionId = `cs_test_${randomUUID()}`;
+      expect((await POST(requete(evenement(sessionId, { metadata })))).status).toBe(200);
+      const [carte] = await cartesDeLaSession(sessionId);
+      expect(carte.prix_centimes).toBe(5500);
+      expect(carte.prix_initial_centimes).toBeNull();
+      expect(carte.promotion_id).toBeNull();
+    });
   });
 });

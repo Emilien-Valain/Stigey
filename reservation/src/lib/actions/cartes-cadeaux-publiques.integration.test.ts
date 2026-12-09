@@ -24,6 +24,27 @@ let nonOffrable: string;
 let aVariantes: string;
 let varianteCourte: string;
 let varianteInactive: string;
+let enPromotion: string; // 45 € à -15 % → 38 €
+let aVariantesEnPromotion: string;
+let varianteEnPromotion: string; // 80 € à -15 % → 68 €
+let presqueGratuit: string; // 1 € à -90 % → 0 €
+const promotions: string[] = [];
+
+// Promotion en cours aujourd'hui (jour de Paris) sur une Prestation.
+async function promotion(prestationId: string, pourcentage: number) {
+  const { rows } = await db.query(
+    `insert into promotions (nom, pourcentage, debut, fin)
+     select 'Offre achat', $1, jour, jour + 7 from (select (now() at time zone 'Europe/Paris')::date as jour) j
+     returning id`,
+    [pourcentage],
+  );
+  await db.query(`insert into promotions_prestations (promotion_id, prestation_id) values ($1, $2)`, [
+    rows[0].id,
+    prestationId,
+  ]);
+  promotions.push(rows[0].id);
+  return rows[0].id as string;
+}
 
 async function prestation(nom: string, extra: Record<string, unknown>, variantes: unknown[] = []) {
   const { rows } = await db.query(`select enregistrer_prestation(null, $1::jsonb, $2::jsonb) as id`, [
@@ -69,10 +90,25 @@ beforeAll(async () => {
   varianteCourte = rows[0].id;
   varianteInactive = rows[2].id;
   await db.query(`update variantes_prestations set actif = false where id = $1`, [varianteInactive]);
+
+  enPromotion = await prestation("Massage en promotion", {});
+  aVariantesEnPromotion = await prestation("Tresses en promotion", {}, [
+    { nom: "Courtes", duree_minutes: 90, prix_centimes: 8000 },
+    { nom: "Longues", duree_minutes: 180, prix_centimes: 15000 },
+  ]);
+  const v = await db.query(`select id from variantes_prestations where prestation_id = $1 order by ordre`, [
+    aVariantesEnPromotion,
+  ]);
+  varianteEnPromotion = v.rows[0].id;
+  presqueGratuit = await prestation("Soin à 1 €", { prix_centimes: 100 });
+  await promotion(enPromotion, 15);
+  await promotion(aVariantesEnPromotion, 15);
+  await promotion(presqueGratuit, 90);
 });
 
 afterAll(async () => {
-  const ids = [simple, nonOffrable, aVariantes];
+  await db.query(`delete from promotions where id = any($1)`, [promotions]);
+  const ids = [simple, nonOffrable, aVariantes, enPromotion, aVariantesEnPromotion, presqueGratuit];
   await db.query(`delete from variantes_prestations where prestation_id = any($1)`, [ids]);
   await db.query(`delete from prestations where id = any($1)`, [ids]);
   await db.query(`delete from categories_prestations where id = $1`, [categorieId]);
@@ -151,6 +187,37 @@ describe("demarrerAchatCarteCadeau", () => {
     expect(params.cancel_url).toMatch(/^https:\/\/stigey\.test\/carte-cadeau/);
     expect(params).not.toHaveProperty("payment_method_types");
     expect(params.metadata).not.toHaveProperty("cgv_acceptees");
+    expect(params.metadata).not.toHaveProperty("promotion_id");
+    expect(params.metadata).not.toHaveProperty("prix_initial_centimes");
+  });
+
+  it("promotion en cours : prix réduit envoyé à Stripe, promotion dans les métadonnées", async () => {
+    // Un prix envoyé par le client est ignoré.
+    const entree = { ...achat({ prestationId: enPromotion }), prixCentimes: 100 };
+    await demarrerAchatCarteCadeau(entree);
+
+    const params = creerSession.mock.calls[0][0];
+    expect(params.line_items[0].price_data.unit_amount).toBe(3800);
+    expect(params.metadata).toMatchObject({
+      prestation_id: enPromotion,
+      promotion_id: promotions[0],
+      prix_initial_centimes: "4500",
+    });
+  });
+
+  it("promotion en cours sur une Prestation à Variantes : prix réduit de la Variante", async () => {
+    await demarrerAchatCarteCadeau(achat({ prestationId: aVariantesEnPromotion, varianteId: varianteEnPromotion }));
+
+    const params = creerSession.mock.calls[0][0];
+    expect(params.line_items[0].price_data.unit_amount).toBe(6800);
+    expect(params.metadata).toMatchObject({ promotion_id: promotions[1], prix_initial_centimes: "8000" });
+  });
+
+  it("refuse un prix réduit sous le minimum Stripe", async () => {
+    const resultat = await demarrerAchatCarteCadeau(achat({ prestationId: presqueGratuit }));
+
+    expect(resultat).toEqual({ erreur: "Ce soin n'est pas disponible en carte cadeau." });
+    expect(creerSession).not.toHaveBeenCalled();
   });
 
   it("prend le prix de la Variante choisie, jamais celui du client", async () => {

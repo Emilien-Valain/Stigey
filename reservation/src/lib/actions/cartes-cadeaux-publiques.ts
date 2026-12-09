@@ -5,6 +5,7 @@ import { getPrestation } from "@/lib/data/prestations";
 import { libelleSoin } from "@/lib/format";
 import { urlSite } from "@/lib/notify/carte-cadeau-emails";
 import { getStripe, type MetadonneesCarte } from "@/lib/stripe";
+import { createPublicClient } from "@/lib/supabase/public";
 import { venteEnLigneOuverte } from "@/lib/vente-en-ligne";
 import { emailValide, uuidValide } from "@/lib/validation";
 
@@ -19,6 +20,20 @@ const PRIX_MIN_CENTIMES = 50;
 const INTEGRATION = "stigey-carte-cadeau-kqzrwmtb";
 
 type Resultat = { url: string } | { erreur: string };
+
+// Métadonnées de la session : celles de la carte, plus la promotion appliquée
+// (ADR-0013), relue par le webhook pour la figer sur la carte. Stripe ne
+// stocke que du texte.
+type MetadonneesSession = MetadonneesCarte & {
+  promotion_id?: string;
+  prix_initial_centimes?: string;
+};
+
+type PrixDuJour = {
+  prix_centimes: number;
+  prix_initial_centimes: number | null;
+  promotion_id: string | null;
+};
 
 function texte(valeur: unknown): string {
   return typeof valeur === "string" ? valeur.trim() : "";
@@ -93,6 +108,16 @@ async function soinVendable(
   return { nom: prestation.nom, prixCentimes: prestation.prixCentimes };
 }
 
+// Prix du jour (ADR-0013) : le tarif moins la promotion en cours, calculé en
+// base par prix_du_jour, la même règle que pour les Réservations.
+async function prixDuJour(prixCentimes: number, prestationId: string): Promise<PrixDuJour> {
+  const { data, error } = await createPublicClient()
+    .rpc("prix_du_jour", { p_prix_centimes: prixCentimes, p_prestation_id: prestationId })
+    .single<PrixDuJour>();
+  if (error) throw error;
+  return data;
+}
+
 // Démarre le paiement Stripe Checkout d'une Carte cadeau et renvoie l'URL de
 // la page de paiement. La carte n'est créée qu'au webhook, une fois le
 // paiement confirmé (ADR-0011).
@@ -106,11 +131,19 @@ export async function demarrerAchatCarteCadeau(input: AchatCarteInput): Promise<
 
   const soin = await soinVendable(achat.prestationId, achat.varianteId);
   if ("erreur" in soin) return soin;
-  if (soin.prixCentimes < PRIX_MIN_CENTIMES) {
+
+  let prix: PrixDuJour;
+  try {
+    prix = await prixDuJour(soin.prixCentimes, achat.prestationId);
+  } catch (erreur) {
+    console.error("[carte cadeau] prix du jour illisible", erreur);
+    return { erreur: "Le paiement n'a pas pu démarrer. Merci de réessayer dans un instant." };
+  }
+  if (prix.prix_centimes < PRIX_MIN_CENTIMES) {
     return { erreur: "Ce soin n'est pas disponible en carte cadeau." };
   }
 
-  const metadata: MetadonneesCarte = {
+  const metadata: MetadonneesSession = {
     prestation_id: achat.prestationId,
     variante_id: achat.varianteId ?? "",
     acheteur_nom: achat.acheteurNom,
@@ -119,6 +152,10 @@ export async function demarrerAchatCarteCadeau(input: AchatCarteInput): Promise<
     beneficiaire_nom: achat.beneficiaireNom,
     offert_par: achat.offertPar,
   };
+  if (prix.promotion_id !== null && prix.prix_initial_centimes !== null) {
+    metadata.promotion_id = prix.promotion_id;
+    metadata.prix_initial_centimes = String(prix.prix_initial_centimes);
+  }
 
   const site = urlSite();
   try {
@@ -131,7 +168,7 @@ export async function demarrerAchatCarteCadeau(input: AchatCarteInput): Promise<
           quantity: 1,
           price_data: {
             currency: "eur",
-            unit_amount: soin.prixCentimes,
+            unit_amount: prix.prix_centimes,
             product_data: { name: `Carte cadeau – ${soin.nom}` },
           },
         },

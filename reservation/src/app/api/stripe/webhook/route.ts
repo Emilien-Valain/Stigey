@@ -4,6 +4,7 @@ import { getCarteCadeau } from "@/lib/data/cartes-cadeaux";
 import { envoyerCarteCadeau, envoyerNotificationCarteVendue } from "@/lib/notify/carte-cadeau-emails";
 import { getStripe, secretWebhook, type MetadonneesCarte } from "@/lib/stripe";
 import { createServiceClient } from "@/lib/supabase/service";
+import { uuidValide } from "@/lib/validation";
 
 // Webhook Stripe des Cartes cadeaux (ADR-0011) : la carte n'existe qu'une fois
 // le paiement confirmé. Écoute checkout.session.completed, et
@@ -78,6 +79,21 @@ function lireMetadonnees(session: Stripe.Checkout.Session): MetadonneesCarte | n
   };
 }
 
+// Promotion appliquée à l'ouverture du Checkout (ADR-0013). Elle est figée
+// telle quelle, même si elle s'est terminée depuis : la carte garde le prix
+// payé et la promotion de l'achat. Valeurs malformées : ignorées.
+function lirePromotion(session: Stripe.Checkout.Session): {
+  promotionId: string | null;
+  prixInitialCentimes: number | null;
+} {
+  const m = session.metadata ?? {};
+  const prixInitial = Number(m.prix_initial_centimes);
+  if (!m.promotion_id || !uuidValide(m.promotion_id) || !Number.isInteger(prixInitial) || prixInitial <= 0) {
+    return { promotionId: null, prixInitialCentimes: null };
+  }
+  return { promotionId: m.promotion_id, prixInitialCentimes: prixInitial };
+}
+
 async function enregistrerEtEnvoyer(session: Stripe.Checkout.Session) {
   const metadonnees = lireMetadonnees(session);
   if (!metadonnees) {
@@ -86,6 +102,7 @@ async function enregistrerEtEnvoyer(session: Stripe.Checkout.Session) {
     return;
   }
 
+  const promotion = lirePromotion(session);
   const supabase = createServiceClient();
 
   const { data: ligne, error } = await supabase
@@ -100,6 +117,8 @@ async function enregistrerEtEnvoyer(session: Stripe.Checkout.Session) {
       p_acheteur_telephone: metadonnees.acheteur_telephone || null,
       p_beneficiaire_nom: metadonnees.beneficiaire_nom,
       p_offert_par: metadonnees.offert_par,
+      p_promotion_id: promotion.promotionId,
+      p_prix_initial_centimes: promotion.prixInitialCentimes,
     })
     .single<{ id: string }>();
   if (error) throw error;

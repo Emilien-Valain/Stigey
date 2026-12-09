@@ -12,7 +12,11 @@ export type CarteCadeau = {
   varianteId: string | null;
   soinNom: string; // figé à l'achat
   dureeMinutes: number; // figée à l'achat
-  prixCentimes: number;
+  prixCentimes: number; // prix payé (réduit si promotion)
+  // Promotion appliquée à l'achat (ADR-0013), figée ; null sinon.
+  prixInitialCentimes: number | null;
+  promotionId: string | null;
+  promotionNom: string | null;
   acheteurNom: string;
   acheteurEmail: string | null;
   acheteurTelephone: string | null;

@@ -15,6 +15,9 @@ export type LigneCarteCadeau = {
   soin_nom: string;
   duree_minutes: number;
   prix_centimes: number;
+  prix_initial_centimes: number | null;
+  promotion_id: string | null;
+  promotions: { nom: string } | null;
   acheteur_nom: string;
   acheteur_email: string | null;
   acheteur_telephone: string | null;
@@ -29,7 +32,7 @@ export type LigneCarteCadeau = {
 };
 
 const COLONNES =
-  "id, numero, prestation_id, variante_id, soin_nom, duree_minutes, prix_centimes, acheteur_nom, acheteur_email, acheteur_telephone, beneficiaire_nom, offert_par, valable_jusqu_au, origine, etat, reservation_id, created_at, carte_envoyee_le";
+  "id, numero, prestation_id, variante_id, soin_nom, duree_minutes, prix_centimes, prix_initial_centimes, promotion_id, promotions(nom), acheteur_nom, acheteur_email, acheteur_telephone, beneficiaire_nom, offert_par, valable_jusqu_au, origine, etat, reservation_id, created_at, carte_envoyee_le";
 
 export function versCarteCadeau(ligne: LigneCarteCadeau): CarteCadeau {
   return {
@@ -40,6 +43,9 @@ export function versCarteCadeau(ligne: LigneCarteCadeau): CarteCadeau {
     soinNom: ligne.soin_nom,
     dureeMinutes: ligne.duree_minutes,
     prixCentimes: ligne.prix_centimes,
+    prixInitialCentimes: ligne.prix_initial_centimes,
+    promotionId: ligne.promotion_id,
+    promotionNom: ligne.promotions?.nom ?? null,
     acheteurNom: ligne.acheteur_nom,
     acheteurEmail: ligne.acheteur_email,
     acheteurTelephone: ligne.acheteur_telephone,
@@ -64,7 +70,7 @@ export async function getCartesCadeaux(supabase?: SupabaseClient): Promise<Carte
     .order("created_at", { ascending: false });
 
   if (error) throw error;
-  return (data as LigneCarteCadeau[]).map(versCarteCadeau);
+  return (data as unknown as LigneCarteCadeau[]).map(versCarteCadeau);
 }
 
 export async function getCarteCadeau(
@@ -79,5 +85,5 @@ export async function getCarteCadeau(
     .maybeSingle();
 
   if (error) throw error;
-  return data ? versCarteCadeau(data as LigneCarteCadeau) : undefined;
+  return data ? versCarteCadeau(data as unknown as LigneCarteCadeau) : undefined;
 }

@@ -31,6 +31,8 @@ function resa(id: string, champs: Partial<ReservationItem> = {}): ReservationIte
     prestationBase: "Head spa signature",
     duree: "1 h 15",
     prix: "65 €",
+    promotionId: "",
+    promotion: "",
     carteCadeau: "",
     statut: "confirmee",
     statutLabel: "Confirmée",
@@ -153,5 +155,49 @@ describe("réservation sans email et origine", () => {
     expect(noms()).toEqual(["Nadia Ben Salem"]);
     await userEvent.click(screen.getByRole("button", { name: "Effacer les filtres" }));
     expect(noms()).toEqual(["Nadia Ben Salem", "Élodie Martin"].sort());
+  });
+});
+
+// ADR-0013 : prix figé avec la promotion, filtre par promotion.
+describe("promotions", () => {
+  const JANVIER = { promotionId: "promo-janvier", promotion: "Offre de janvier" };
+  const AVEC_PROMO = [
+    resa("p1", { ...JANVIER, prix: "32 € (au lieu de 40 €, Offre de janvier)" }),
+    resa("p2", { nom: "Élodie Martin", promotionId: "promo-fete", promotion: "Fête des mères" }),
+  ];
+  const HISTO_PROMO = [resa("p3", { nom: "Inès Roux", ...JANVIER, statut: "honoree", actionnable: false })];
+
+  function renduPromo(avenir = AVEC_PROMO) {
+    render(<ReservationsClient avenir={avenir} historique={HISTO_PROMO} periode="3m" groupes={[]} />);
+  }
+
+  it("pas de filtre Promotion quand aucune réservation n'en a", () => {
+    rendu();
+    expect(screen.queryByLabelText("Promotion")).toBeNull();
+  });
+
+  it("le filtre Promotion liste les promotions des réservations et filtre", async () => {
+    renduPromo();
+    const options = within(screen.getByLabelText("Promotion"))
+      .getAllByRole("option")
+      .map((o) => o.textContent);
+    expect(options).toEqual(["Toutes les promotions", "Fête des mères", "Offre de janvier"]);
+
+    await userEvent.selectOptions(screen.getByLabelText("Promotion"), "promo-janvier");
+    expect(noms()).toEqual(["Nadia Ben Salem"]);
+    expect(screen.getByRole("button", { name: "Filtres (1)" })).toBeTruthy();
+
+    await userEvent.click(screen.getByRole("button", { name: "Historique" }));
+    expect(noms()).toEqual(["Inès Roux"]);
+
+    await userEvent.click(screen.getByRole("button", { name: "Effacer les filtres" }));
+    expect(screen.getByLabelText<HTMLSelectElement>("Promotion").value).toBe("");
+  });
+
+  it("le détail affiche le prix réduit, le prix initial et la promotion", async () => {
+    renduPromo();
+    const carte = screen.getAllByText("Nadia Ben Salem")[0].closest("div.rounded-2xl") as HTMLElement;
+    await userEvent.click(within(carte).getByRole("button", { name: "Détail" }));
+    expect(screen.getByText("32 € (au lieu de 40 €, Offre de janvier)")).toBeTruthy();
   });
 });

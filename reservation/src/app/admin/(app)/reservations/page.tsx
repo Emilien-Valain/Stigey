@@ -1,7 +1,9 @@
 import { getReservationsAvenir, getReservationsHistorique } from "@/lib/data/reservations";
 import { getCategories, getPrestations } from "@/lib/data/prestations";
+import { getPourcentagesEnCours } from "@/lib/data/promotions-en-cours";
 import { jourCourtLabel } from "@/lib/calendrier";
-import { heureLabel, prixLabel } from "@/lib/format";
+import { heureLabel } from "@/lib/format";
+import { prixDuJourLabel, prixFigeLabel } from "@/lib/promotion/libelle";
 import { debutPeriode, lirePeriode } from "@/lib/periodes-reservations";
 import ReservationsClient from "./ReservationsClient";
 import type { GroupeSoins } from "./NouvelleReservation";
@@ -26,7 +28,12 @@ function toItem(r: Awaited<ReturnType<typeof getReservationsAvenir>>[number], ac
     prestation: r.prestationNom,
     prestationBase: r.prestationBase,
     duree: r.dureeLabel,
-    prix: r.prixCentimes === null ? "" : prixLabel(r.prixCentimes),
+    prix:
+      r.prixCentimes === null
+        ? ""
+        : prixFigeLabel(r.prixCentimes, r.prixInitialCentimes, r.promotionNom),
+    promotionId: r.promotionId ?? "",
+    promotion: r.promotionNom ?? "",
     carteCadeau: r.carteCadeauNumero ? `Carte cadeau ${r.carteCadeauNumero}` : "",
     statut: r.statut,
     statutLabel: STATUT_LABELS[r.statut] ?? r.statut,
@@ -42,30 +49,39 @@ export default async function ReservationsPage({
   const { periode: brut } = await searchParams;
   const periode = lirePeriode(brut);
 
-  const [avenir, historique, categories, prestations] = await Promise.all([
-    getReservationsAvenir(),
-    getReservationsHistorique(debutPeriode(periode)),
-    getCategories(),
-    getPrestations(),
-  ]);
+  const [avenir, historique, categories, prestations, pourcentages] =
+    await Promise.all([
+      getReservationsAvenir(),
+      getReservationsHistorique(debutPeriode(periode)),
+      getCategories(),
+      getPrestations(),
+      getPourcentagesEnCours(),
+    ]);
 
-  // Soins actifs pour la Nouvelle réservation, dans l'ordre de la praticienne.
+  // Soins actifs pour la Nouvelle réservation, dans l'ordre de la praticienne,
+  // au prix du jour : celui que creer_reservation_admin appliquera.
   const groupes: GroupeSoins[] = categories
     .map((c) => ({
       id: c.id,
       categorie: c.nom,
       soins: prestations
         .filter((p) => p.categorieId === c.id)
-        .map((p) => ({
-          id: p.id,
-          nom: p.nom,
-          tarif: p.variantes.length > 0 ? "" : `${p.duree} · ${p.prix}`,
-          variantes: p.variantes.map((v) => ({
-            id: v.id,
-            nom: v.nom,
-            tarif: `${v.duree} · ${v.prix}`,
-          })),
-        })),
+        .map((p) => {
+          const pct = pourcentages.get(p.id);
+          return {
+            id: p.id,
+            nom: p.nom,
+            tarif:
+              p.variantes.length > 0
+                ? ""
+                : `${p.duree} · ${p.prixCentimes === null ? p.prix : prixDuJourLabel(p.prixCentimes, pct)}`,
+            variantes: p.variantes.map((v) => ({
+              id: v.id,
+              nom: v.nom,
+              tarif: `${v.duree} · ${prixDuJourLabel(v.prixCentimes, pct)}`,
+            })),
+          };
+        }),
     }))
     .filter((g) => g.soins.length > 0);
 

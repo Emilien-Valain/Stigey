@@ -1,7 +1,8 @@
 import { getCartesCadeaux } from "@/lib/data/cartes-cadeaux";
 import { getPrestations } from "@/lib/data/prestations";
+import { getPourcentagesEnCours } from "@/lib/data/promotions-en-cours";
 import { dateLongue } from "@/lib/carte-cadeau/pdf";
-import { prixLabel } from "@/lib/format";
+import { prixDuJourLabel, prixFigeLabel } from "@/lib/promotion/libelle";
 import type { EtatCarte } from "@/lib/carte-cadeau/types";
 import CartesCadeauxClient, { type CarteItem, type SoinOffrable } from "./CartesCadeauxClient";
 
@@ -19,7 +20,11 @@ const DATE_ENVOI = new Intl.DateTimeFormat("fr-FR", {
 });
 
 export default async function CartesCadeauxPage() {
-  const [cartes, prestations] = await Promise.all([getCartesCadeaux(), getPrestations()]);
+  const [cartes, prestations, pourcentages] = await Promise.all([
+    getCartesCadeaux(),
+    getPrestations(),
+    getPourcentagesEnCours(),
+  ]);
 
   const items: CarteItem[] = [...cartes]
     .sort((a, b) => RANG[a.etat] - RANG[b.etat])
@@ -27,7 +32,7 @@ export default async function CartesCadeauxPage() {
       id: c.id,
       numero: c.numero,
       soin: c.soinNom,
-      prix: prixLabel(c.prixCentimes),
+      prix: prixFigeLabel(c.prixCentimes, c.prixInitialCentimes, c.promotionNom),
       beneficiaire: c.beneficiaireNom,
       offertPar: c.offertPar,
       acheteur: c.acheteurNom,
@@ -41,14 +46,23 @@ export default async function CartesCadeauxPage() {
       envoyeeLe: c.envoyeeLe ? DATE_ENVOI.format(new Date(c.envoyeeLe)) : "",
     }));
 
+  // Vente au salon au prix du jour : celui que creer_carte_salon appliquera.
   const soins: SoinOffrable[] = prestations
     .filter((p) => p.offrable)
-    .map((p) => ({
-      id: p.id,
-      nom: p.nom,
-      tarif: p.variantes.length > 0 ? "" : `${p.duree} · ${p.prix}`,
-      variantes: p.variantes.map((v) => ({ id: v.id, nom: v.nom, tarif: `${v.duree} · ${v.prix}` })),
-    }));
+    .map((p) => {
+      const pct = pourcentages.get(p.id);
+      const prix = p.prixCentimes === null ? p.prix : prixDuJourLabel(p.prixCentimes, pct);
+      return {
+        id: p.id,
+        nom: p.nom,
+        tarif: p.variantes.length > 0 ? "" : `${p.duree} · ${prix}`,
+        variantes: p.variantes.map((v) => ({
+          id: v.id,
+          nom: v.nom,
+          tarif: `${v.duree} · ${prixDuJourLabel(v.prixCentimes, pct)}`,
+        })),
+      };
+    });
 
   return <CartesCadeauxClient cartes={items} soins={soins} />;
 }

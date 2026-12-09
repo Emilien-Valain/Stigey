@@ -32,8 +32,12 @@ type Item = {
   // Prestation sans la Variante : la valeur du filtre « prestation ».
   prestationBase: string;
   duree: string;
-  // Prix figé à la réservation ("" pour les plus anciennes).
+  // Prix figé à la réservation ("" pour les plus anciennes), avec la
+  // promotion : « 32 € (au lieu de 40 €, Offre de janvier) ».
   prix: string;
+  // Promotion appliquée (ADR-0013) : valeur et libellé du filtre, "" sinon.
+  promotionId: string;
+  promotion: string;
   // « Carte cadeau STG-XXXX » si réglée par une carte, sinon "".
   carteCadeau: string;
   statut: string;
@@ -97,6 +101,7 @@ export default function ReservationsClient({
   const [tab, setTab] = useState<"avenir" | "histo">("avenir");
   const [recherche, setRecherche] = useState("");
   const [prestation, setPrestation] = useState("");
+  const [promotion, setPromotion] = useState("");
   const [statut, setStatut] = useState<FiltreStatut>("toutes");
   const [carteSeule, setCarteSeule] = useState(false);
   const [origine, setOrigine] = useState<FiltreOrigine>("toutes");
@@ -121,11 +126,23 @@ export default function ReservationsClient({
     [avenir, historique],
   );
 
+  // Promotions présentes dans les réservations chargées, par nom.
+  const promotions = useMemo(() => {
+    const parId = new Map<string, string>();
+    for (const r of [...avenir, ...historique]) {
+      if (r.promotionId) parId.set(r.promotionId, r.promotion);
+    }
+    return [...parId]
+      .map(([id, nom]) => ({ id, nom }))
+      .sort((a, b) => a.nom.localeCompare(b.nom, "fr"));
+  }, [avenir, historique]);
+
   const liste = useMemo(() => {
     const q = normaliser(recherche);
     return base.filter(
       (r) =>
         (!prestation || r.prestationBase === prestation) &&
+        (!promotion || r.promotionId === promotion) &&
         (!carteSeule || r.carteCadeau !== "") &&
         (origine === "toutes" || r.origine === origine) &&
         (!histo || statut === "toutes" || r.statut === statut) &&
@@ -134,11 +151,12 @@ export default function ReservationsClient({
             normaliser(v).includes(q),
           )),
     );
-  }, [base, recherche, prestation, carteSeule, origine, histo, statut]);
+  }, [base, recherche, prestation, promotion, carteSeule, origine, histo, statut]);
 
   // Filtres repliés sur mobile : leur nombre s'affiche sur le bouton.
   const nbFiltres =
     Number(prestation !== "") +
+    Number(promotion !== "") +
     Number(carteSeule) +
     Number(origine !== "toutes") +
     (histo
@@ -157,6 +175,7 @@ export default function ReservationsClient({
   function effacerFiltres() {
     setRecherche("");
     setPrestation("");
+    setPromotion("");
     setStatut("toutes");
     setCarteSeule(false);
     setOrigine("toutes");
@@ -286,6 +305,23 @@ export default function ReservationsClient({
                 ))}
               </select>
             </label>
+            {promotions.length > 0 && (
+              <label className="block min-w-0 md:w-[210px]">
+                <span className={ETIQUETTE}>Promotion</span>
+                <select
+                  value={promotion}
+                  onChange={(e) => setPromotion(e.target.value)}
+                  className={CHAMP}
+                >
+                  <option value="">Toutes les promotions</option>
+                  {promotions.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.nom}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             {histo && (
               <label className="block min-w-0 md:w-[190px]">
                 <span className={ETIQUETTE}>Période</span>
@@ -303,7 +339,13 @@ export default function ReservationsClient({
               </label>
             )}
             <label
-              className={`block min-w-0 md:w-[190px] ${histo ? "col-span-2" : ""}`}
+              className={`block min-w-0 md:w-[190px] ${
+                // Mobile, deux colonnes : l'origine prend la ligne entière
+                // quand les listes qui la précèdent la remplissent.
+                (1 + Number(promotions.length > 0) + Number(histo)) % 2 === 0
+                  ? "col-span-2"
+                  : ""
+              }`}
             >
               <span className={ETIQUETTE}>Origine</span>
               <select

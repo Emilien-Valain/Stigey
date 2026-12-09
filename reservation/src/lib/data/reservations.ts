@@ -26,6 +26,11 @@ export type ReservationAvecPrestation = {
   prixCentimes: number | null;
   // Réservation réglée par une Carte cadeau (ADR-0011) : son numéro, sinon null.
   carteCadeauNumero: string | null;
+  // Promotion appliquée à la réservation (ADR-0013) : prix avant réduction,
+  // et la promotion. Null sans promotion.
+  prixInitialCentimes: number | null;
+  promotionId: string | null;
+  promotionNom: string | null;
 };
 
 type Row = {
@@ -40,12 +45,15 @@ type Row = {
   origine: Origine;
   variante_nom: string | null;
   prix_centimes: number | null;
+  prix_initial_centimes: number | null;
+  promotion_id: string | null;
   prestations: { nom: string } | null;
   cartes_cadeaux: { numero: string } | null;
+  promotions: { nom: string } | null;
 };
 
 const SELECT =
-  "id, jour, heure_debut, heure_fin, nom, email, telephone, statut, origine, variante_nom, prix_centimes, prestations(nom), cartes_cadeaux(numero)";
+  "id, jour, heure_debut, heure_fin, nom, email, telephone, statut, origine, variante_nom, prix_centimes, prix_initial_centimes, promotion_id, prestations(nom), cartes_cadeaux(numero), promotions(nom)";
 
 function toReservation(row: Row): ReservationAvecPrestation {
   return {
@@ -65,6 +73,9 @@ function toReservation(row: Row): ReservationAvecPrestation {
     dureeLabel: dureeLabel(minutesEntre(row.heure_debut, row.heure_fin)),
     prixCentimes: row.prix_centimes,
     carteCadeauNumero: row.cartes_cadeaux?.numero ?? null,
+    prixInitialCentimes: row.prix_initial_centimes,
+    promotionId: row.promotion_id,
+    promotionNom: row.promotions?.nom ?? null,
   };
 }
 

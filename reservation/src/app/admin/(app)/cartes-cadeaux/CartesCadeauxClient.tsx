@@ -760,7 +760,7 @@ function VenteModal({ soins, onClose }: { soins: SoinOffrable[]; onClose: () => 
       </div>
       <div className="mt-1.5 font-serif text-2xl">Vendre une carte cadeau</div>
       <p className="mt-1.5 text-[12.5px] leading-[1.55] text-clay">
-        Réglée sur place (TPE, espèces) : prix du soin au tarif actuel, valable 6 mois.
+        Réglée sur place (TPE, espèces) : prix du soin ce jour, promotion en cours comprise, valable 6 mois.
       </p>
 
       <form onSubmit={vendre} className="mt-5 flex flex-col gap-3.5">
