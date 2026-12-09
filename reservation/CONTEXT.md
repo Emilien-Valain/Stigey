@@ -38,6 +38,16 @@ site (carte rosée et mention « Coup de cœur »). Plusieurs Prestations peuven
 mises en avant. Remplace l'ancien « badge » libre.
 _Avoid_: Badge, promo, star, favori
 
+**Promotion**:
+Une réduction en pourcentage que la praticienne applique à une liste de
+Prestations (toutes leurs Variantes), entre une date de début et une date de fin.
+Les dates sont comparées au jour où l'on réserve ou achète, pas à la date du soin.
+Appliquée automatiquement (pas de code) aux Réservations et aux Cartes cadeaux ;
+prix arrondi à l'euro inférieur, affiché barré sur le site. Une Prestation est dans
+au plus une Promotion à une date donnée. Le prix réduit est figé sur la Réservation
+ou la Carte, avec le prix initial. Distincte de la Mise en avant. Voir ADR-0013.
+_Avoid_: Promo, remise, réduction, soldes, code promo
+
 **Réservation**:
 L'acte par lequel un client bloque un créneau horaire pour une prestation donnée.
 Confirmée dès sa création (pas d'état « en attente » : aucun paiement en ligne).
