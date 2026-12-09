@@ -665,7 +665,7 @@ function SummaryCard({
   children: React.ReactNode;
 }) {
   return (
-    <aside className="mt-5 rounded-3xl bg-white p-5 md:mt-0 md:sticky md:top-24 md:rounded-[30px] md:p-[30px]">
+    <aside className="mt-6 rounded-3xl bg-white p-5 md:mt-8 md:rounded-[30px] md:p-[30px]">
       <div className="font-sans text-[10px] font-bold tracking-[0.2em] text-brownred uppercase">
         Votre rendez-vous
       </div>
