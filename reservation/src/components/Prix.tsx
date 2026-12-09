@@ -11,7 +11,7 @@ export function Prix({ prix }: { prix: PrixAffiche | null }) {
       {prix.prefixe && <>{prix.prefixe} </>}
       {prix.prixInitial && (
         <>
-          <s aria-hidden className="font-normal opacity-60">
+          <s aria-hidden className="font-normal opacity-75">
             {prix.prixInitial}
           </s>{" "}
         </>
