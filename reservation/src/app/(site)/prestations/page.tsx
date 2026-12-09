@@ -3,7 +3,15 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { getCategories, getPrestations } from "@/lib/data/prestations";
 import { venteEnLigneOuverte } from "@/lib/vente-en-ligne";
-import { grouperParCategorie } from "@/lib/catalogue";
+import { grouperParCategorie, prixAffichePrestation, prixAfficheTarif } from "@/lib/catalogue";
+import { prixLabel } from "@/lib/format";
+import { PastillePromotion, Prix } from "@/components/Prix";
+
+// Page prérendue : une Promotion commence et se termine à minuit (Paris) sans
+// action de la praticienne, donc sans revalidatePath. On régénère au plus
+// toutes les 60 s pour que le prix barré n'y survive pas. Le prix réservé est
+// de toute façon calculé en base au moment de la Réservation.
+export const revalidate = 60;
 
 export const metadata: Metadata = {
   title: "Les soins — Stigey",
@@ -87,8 +95,9 @@ export default async function PrestationsPage() {
                     <div className="mt-2 flex items-center gap-2 font-sans text-[11px] font-bold tracking-[0.14em] whitespace-nowrap text-brownred uppercase md:text-[9.5px]">
                       <span>{p.duree}</span>
                       <span className="h-[3px] w-[3px] rounded-full bg-sunflower" />
-                      <span>{p.prix}</span>
+                      <Prix prix={prixAffichePrestation(p, p.promotion, prixLabel)} />
                     </div>
+                    <PastillePromotion promotion={p.promotion} className="mt-2 self-start" />
                     {p.variantes.length > 0 && (
                       <ul
                         aria-label={`Options de ${p.nom}`}
@@ -100,7 +109,8 @@ export default async function PrestationsPage() {
                           <li key={v.id} className="flex justify-between gap-3">
                             <span>{v.nom}</span>
                             <span className="whitespace-nowrap">
-                              {v.duree} · {v.prix}
+                              {v.duree} ·{" "}
+                              <Prix prix={prixAfficheTarif(v.prixCentimes, p.promotion, prixLabel)} />
                             </span>
                           </li>
                         ))}

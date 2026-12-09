@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { deplacer, grouperParCategorie, resumeTarifs, tarifDe } from "./catalogue";
+import {
+  deplacer,
+  grouperParCategorie,
+  jourMoisLabel,
+  pastillePromotion,
+  prixAffichePrestation,
+  prixAfficheTarif,
+  prixDuJourCentimes,
+  resumeTarifs,
+  tarifDe,
+} from "./catalogue";
 import { dureeLabel, prixLabel } from "./format";
 
 const soins = { id: "c-soins", nom: "Soins du cuir chevelu" };
@@ -113,5 +123,88 @@ describe("resumeTarifs", () => {
       ],
     };
     expect(resumeTarifs(memeTarif, dureeLabel, prixLabel)).toEqual({ duree: "1 h", prix: "40 €" });
+  });
+});
+
+const moinsQuinze = { pourcentage: 15 };
+
+describe("prixDuJourCentimes", () => {
+  it("arrondit à l'euro inférieur, comme prix_du_jour en base", () => {
+    expect(prixDuJourCentimes(4500, moinsQuinze)).toBe(3800); // 38,25 € -> 38 €
+    expect(prixDuJourCentimes(4000, { pourcentage: 20 })).toBe(3200);
+  });
+
+  it("garde le prix sans promotion", () => {
+    expect(prixDuJourCentimes(4500, null)).toBe(4500);
+    expect(prixDuJourCentimes(4500, undefined)).toBe(4500);
+  });
+});
+
+describe("prixAfficheTarif", () => {
+  it("donne le prix réduit et le prix initial à barrer", () => {
+    expect(prixAfficheTarif(4500, moinsQuinze, prixLabel)).toEqual({
+      prefixe: null,
+      prix: "38 €",
+      prixInitial: "45 €",
+    });
+  });
+
+  it("ne barre rien sans promotion", () => {
+    expect(prixAfficheTarif(4500, null, prixLabel)).toEqual({
+      prefixe: null,
+      prix: "45 €",
+      prixInitial: null,
+    });
+  });
+});
+
+describe("prixAffichePrestation", () => {
+  it("réduit le prix d'une prestation simple", () => {
+    expect(prixAffichePrestation(simple, { pourcentage: 20 }, prixLabel)).toEqual({
+      prefixe: null,
+      prix: "32 €",
+      prixInitial: "40 €",
+    });
+  });
+
+  it("réduit le « à partir de » d'une prestation à variantes (plus petit tarif)", () => {
+    expect(prixAffichePrestation(coiffage, moinsQuinze, prixLabel)).toEqual({
+      prefixe: "à partir de",
+      prix: "34 €",
+      prixInitial: "40 €",
+    });
+  });
+
+  it("donne le même libellé que resumeTarifs sans promotion", () => {
+    expect(prixAffichePrestation(coiffage, null, prixLabel)).toEqual({
+      prefixe: "à partir de",
+      prix: "40 €",
+      prixInitial: null,
+    });
+  });
+
+  it("ne renvoie rien pour une prestation sans tarif", () => {
+    expect(
+      prixAffichePrestation({ dureeMinutes: null, prixCentimes: null, variantes: [] }, null, prixLabel),
+    ).toBeNull();
+  });
+});
+
+describe("pastillePromotion", () => {
+  it("affiche le pourcentage et la date de fin", () => {
+    expect(pastillePromotion({ pourcentage: 20, fin: "2027-01-31", nom: null })).toBe(
+      "-20 % jusqu'au 31 janvier",
+    );
+  });
+
+  it("préfixe le nom quand il est public", () => {
+    expect(pastillePromotion({ pourcentage: 20, fin: "2027-01-31", nom: "Offre de janvier" })).toBe(
+      "Offre de janvier · -20 % jusqu'au 31 janvier",
+    );
+  });
+
+  it("écrit « 1er » pour le premier du mois", () => {
+    expect(jourMoisLabel("2027-02-01")).toBe("1er février");
+    expect(jourMoisLabel("2026-08-15")).toBe("15 août");
   });
 });

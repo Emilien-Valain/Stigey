@@ -25,6 +25,7 @@ function prestation(p: Partial<Prestation> & Pick<Prestation, "id" | "nom">): Pr
     cible: "",
     categorieId: "cat-1",
     miseEnAvant: false,
+    promotion: null,
     offrable: true,
     image: "",
     ...p,
@@ -144,6 +145,32 @@ describe("FormulaireCarteCadeau", () => {
       cgvAcceptees: true,
     });
     expect(rediriger).toHaveBeenCalledWith("https://checkout.stripe.com/c/pay/cs_test");
+  });
+
+  it("affiche le prix réduit, le prix initial barré et la pastille pendant une Promotion", async () => {
+    const user = userEvent.setup();
+    const promotion = { pourcentage: 15, fin: "2027-01-31", nom: "Offre de janvier" };
+    render(
+      <FormulaireCarteCadeau
+        categories={categories}
+        prestations={[
+          { ...simple, promotion: { prestationId: simple.id, ...promotion } },
+          { ...aVariantes, promotion: { prestationId: aVariantes.id, ...promotion } },
+        ]}
+        prestationInitialeId="p-simple"
+      />,
+    );
+
+    // 60 € à -15 % = 51 € ; dès 40 € -> 34 €.
+    expect(screen.getAllByText("Offre de janvier · -15 % jusqu'au 31 janvier")).not.toHaveLength(0);
+    expect(screen.getAllByText("au lieu de 60 €", { exact: false })).not.toHaveLength(0);
+    expect(screen.getByText("au lieu de 40 €", { exact: false })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Payer 51 €" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("radio", { name: "Coiffage" }));
+    await user.click(screen.getByRole("radio", { name: "Tresses" }));
+    // 55 € à -15 % = 46,75 € -> 46 € (euro inférieur).
+    expect(screen.getByRole("button", { name: "Payer 46 €" })).toBeInTheDocument();
   });
 
   it("affiche l'erreur renvoyée par l'action sous le formulaire", async () => {

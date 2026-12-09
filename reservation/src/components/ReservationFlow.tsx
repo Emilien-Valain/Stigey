@@ -3,12 +3,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import type { Categorie, Prestation } from "@/lib/data/prestations";
-import { grouperParCategorie } from "@/lib/catalogue";
+import { grouperParCategorie, prixAffichePrestation, prixAfficheTarif } from "@/lib/catalogue";
 import { genererJours, jourLabel, toISODate } from "@/lib/calendrier";
 import { getCreneauxDisponibles, creerReservation } from "@/lib/actions/reservations-publiques";
 import type { Slot } from "@/lib/creneaux";
 import { emailValide } from "@/lib/validation";
-import { libelleSoin } from "@/lib/format";
+import { libelleSoin, prixLabel } from "@/lib/format";
+import { PastillePromotion, Prix } from "@/components/Prix";
 
 const STEP_LABELS = ["Le soin", "Le créneau", "Vos coordonnées", "Confirmé"];
 
@@ -76,7 +77,19 @@ export default function ReservationFlow({
   // Durée, prix et nom effectivement réservés : ceux de la Variante choisie,
   // sinon ceux de la Prestation simple.
   const soinNom = soin ? libelleSoin(soin.nom, variante?.nom) : "";
-  const soinMeta = soin ? `${variante?.duree ?? soin.duree} · ${variante?.prix ?? soin.prix}` : "";
+  // Prix du jour : réduit et prix initial barré pendant une Promotion.
+  const soinMeta = soin ? (
+    <>
+      {variante?.duree ?? soin.duree} ·{" "}
+      <Prix
+        prix={
+          variante
+            ? prixAfficheTarif(variante.prixCentimes, soin.promotion, prixLabel)
+            : prixAffichePrestation(soin, soin.promotion, prixLabel)
+        }
+      />
+    </>
+  ) : null;
   const choixVarianteEnCours = !!soin && soin.variantes.length > 0 && !variante;
   const groupes = grouperParCategorie(categories, prestations, { masquerVides: true });
   const jours = useMemo(() => genererJours(joursOuverts, 8), [joursOuverts]);
@@ -195,6 +208,7 @@ export default function ReservationFlow({
               <h2 className="mt-3.5 font-serif text-[28px] font-normal md:mt-4 md:text-[38px]">
                 {soin.nom}
               </h2>
+              <PastillePromotion promotion={soin.promotion} className="mt-2.5" />
               <div className="max-w-[560px]">
                 <DetailPrestation prestation={soin} avecVariantes={false} />
               </div>
@@ -219,7 +233,7 @@ export default function ReservationFlow({
                     <div className="mt-[7px] flex items-center gap-2 font-sans text-[11px] font-bold tracking-[0.14em] text-brownred uppercase">
                       <span>{v.duree}</span>
                       <span className="h-[3px] w-[3px] rounded-full bg-sunflower" />
-                      <span>{v.prix}</span>
+                      <Prix prix={prixAfficheTarif(v.prixCentimes, soin.promotion, prixLabel)} />
                     </div>
                   </button>
                 ))}
@@ -278,8 +292,9 @@ export default function ReservationFlow({
                             <div className="mt-[7px] flex items-center gap-2 font-sans text-[11px] font-bold tracking-[0.14em] text-brownred uppercase">
                               <span>{p.duree}</span>
                               <span className="h-[3px] w-[3px] rounded-full bg-sunflower" />
-                              <span>{p.prix}</span>
+                              <Prix prix={prixAffichePrestation(p, p.promotion, prixLabel)} />
                             </div>
+                            <PastillePromotion promotion={p.promotion} className="mt-2" />
                             <div className="mt-2 text-[12.5px] text-clay md:mt-2.5 md:text-[13px]">
                               {p.accroche}
                             </div>
@@ -623,7 +638,7 @@ function DetailPrestation({
             <li key={v.id} className="flex justify-between gap-3">
               <span>{v.nom}</span>
               <span className="whitespace-nowrap">
-                {v.duree} · {v.prix}
+                {v.duree} · <Prix prix={prixAfficheTarif(v.prixCentimes, p.promotion, prixLabel)} />
               </span>
             </li>
           ))}
@@ -644,7 +659,7 @@ function SummaryCard({
   children,
 }: {
   soinNom: string;
-  soinMeta: string;
+  soinMeta: React.ReactNode;
   jourTexte: string;
   heure: string | null;
   children: React.ReactNode;

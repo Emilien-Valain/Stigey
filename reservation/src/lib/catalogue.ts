@@ -1,6 +1,8 @@
 // Logique pure du catalogue (Catégories → Prestations) : sans I/O, partagée
 // entre le site public et l'espace praticienne. Voir CONTEXT.md : Catégorie.
 
+import { prixReduitCentimes, type PromotionEnCours } from "@/lib/promotion/types";
+
 export type Groupe<C extends { id: string }, P extends { categorieId: string }> = {
   categorie: C;
   prestations: P[];
@@ -88,4 +90,90 @@ export function resumeTarifs(
         : `${formaterDuree(dureeMin)} – ${formaterDuree(dureeMax)}`,
     prix: prixMin === prixMax ? formaterPrix(prixMin) : `à partir de ${formaterPrix(prixMin)}`,
   };
+}
+
+// --------------------------------------------------------------- Promotions
+// Voir CONTEXT.md : Promotion et ADR-0013. Le prix du jour est calculé en base
+// (prix_du_jour) ; ici, la même règle sert uniquement à l'affichage.
+
+type PromotionPourcentage = Pick<PromotionEnCours, "pourcentage"> | null | undefined;
+
+// Prix du jour d'un tarif : réduit (euro inférieur) s'il y a une promotion.
+export function prixDuJourCentimes(prixCentimes: number, promotion: PromotionPourcentage): number {
+  return promotion ? prixReduitCentimes(prixCentimes, promotion.pourcentage) : prixCentimes;
+}
+
+// Libellé de prix découpé pour l'affichage : « à partir de » + prix barré + prix
+// du jour. `prixInitial` est null sans promotion (rien à barrer).
+export type PrixAffiche = {
+  prefixe: string | null;
+  prix: string;
+  prixInitial: string | null;
+};
+
+// Prix d'un tarif précis (Prestation simple, Variante, Variante choisie).
+export function prixAfficheTarif(
+  prixCentimes: number,
+  promotion: PromotionPourcentage,
+  formaterPrix: (centimes: number) => string,
+): PrixAffiche {
+  const duJour = prixDuJourCentimes(prixCentimes, promotion);
+  return {
+    prefixe: null,
+    prix: formaterPrix(duJour),
+    prixInitial: duJour === prixCentimes ? null : formaterPrix(prixCentimes),
+  };
+}
+
+// Prix d'une carte de Prestation : comme resumeTarifs, « à partir de » le plus
+// petit tarif quand les Variantes ont des prix différents. La réduction garde
+// l'ordre des prix : le moins cher reste le moins cher une fois réduit.
+export function prixAffichePrestation(
+  prestation: PrestationTarifee,
+  promotion: PromotionPourcentage,
+  formaterPrix: (centimes: number) => string,
+): PrixAffiche | null {
+  const prix =
+    prestation.variantes.length > 0
+      ? prestation.variantes.map((v) => v.prixCentimes)
+      : prestation.prixCentimes !== null
+        ? [prestation.prixCentimes]
+        : [];
+  if (prix.length === 0) return null;
+  const min = Math.min(...prix);
+  return {
+    ...prixAfficheTarif(min, promotion, formaterPrix),
+    prefixe: min === Math.max(...prix) ? null : "à partir de",
+  };
+}
+
+const MOIS = [
+  "janvier",
+  "février",
+  "mars",
+  "avril",
+  "mai",
+  "juin",
+  "juillet",
+  "août",
+  "septembre",
+  "octobre",
+  "novembre",
+  "décembre",
+];
+
+// « 2027-01-31 » -> « 31 janvier », « 2027-02-01 » -> « 1er février ». Date
+// pure, sans fuseau : pas de décalage d'un jour selon le navigateur.
+export function jourMoisLabel(iso: string): string {
+  const [, mois, jour] = iso.split("-").map(Number);
+  return `${jour === 1 ? "1er" : jour} ${MOIS[mois - 1]}`;
+}
+
+// Pastille : « -20 % jusqu'au 31 janvier », préfixée du nom s'il est public
+// (« Offre de janvier · -20 % jusqu'au 31 janvier »).
+export function pastillePromotion(
+  promotion: Pick<PromotionEnCours, "pourcentage" | "fin" | "nom">,
+): string {
+  const offre = `-${promotion.pourcentage} % jusqu'au ${jourMoisLabel(promotion.fin)}`;
+  return promotion.nom ? `${promotion.nom} · ${offre}` : offre;
 }

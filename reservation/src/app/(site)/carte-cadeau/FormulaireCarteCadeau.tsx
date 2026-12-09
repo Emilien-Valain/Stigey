@@ -3,10 +3,19 @@
 import { useState } from "react";
 import Link from "next/link";
 import type { Categorie, Prestation } from "@/lib/data/prestations";
-import { grouperParCategorie, tarifDe } from "@/lib/catalogue";
+import {
+  grouperParCategorie,
+  prixAffichePrestation,
+  prixAfficheTarif,
+  prixDuJourCentimes,
+  tarifDe,
+  type PrixAffiche,
+} from "@/lib/catalogue";
 import { demarrerAchatCarteCadeau } from "@/lib/actions/cartes-cadeaux-publiques";
 import { emailValide } from "@/lib/validation";
 import { dureeLabel, libelleSoin, prixLabel } from "@/lib/format";
+import type { PromotionEnCours } from "@/lib/promotion/types";
+import { PastillePromotion, Prix } from "@/components/Prix";
 
 const TELEPHONE_SALON = "06 65 13 95 69";
 const TELEPHONE_SALON_LIEN = "tel:+33665139569";
@@ -51,6 +60,8 @@ export default function FormulaireCarteCadeau({
   const prestation = prestations.find((p) => p.id === prestationId);
   const variante = prestation?.variantes.find((v) => v.id === varianteId);
   const tarif = prestation ? tarifDe(prestation, varianteId) : undefined;
+  // Prix du jour (réduit pendant une Promotion) : c'est lui qui sera payé.
+  const prixAPayer = tarif ? prixDuJourCentimes(tarif.prixCentimes, prestation?.promotion) : null;
   const groupes = grouperParCategorie(categories, prestations, { masquerVides: true });
   const emailInvalide = acheteurEmail.trim().length > 0 && !emailValide(acheteurEmail);
 
@@ -141,7 +152,8 @@ export default function FormulaireCarteCadeau({
                       onChange={() => choisirPrestation(p)}
                       titre={p.nom}
                       duree={p.duree}
-                      prix={p.prix}
+                      prix={prixAffichePrestation(p, p.promotion, prixLabel)}
+                      promotion={p.promotion}
                       accroche={p.accroche}
                     />
                   ))}
@@ -164,7 +176,7 @@ export default function FormulaireCarteCadeau({
                           onChange={() => setVarianteId(v.id)}
                           titre={v.nom}
                           duree={v.duree}
-                          prix={v.prix}
+                          prix={prixAfficheTarif(v.prixCentimes, choisieIci.promotion, prixLabel)}
                           compacte
                         />
                       ))}
@@ -295,9 +307,10 @@ export default function FormulaireCarteCadeau({
           <div className="mt-1.5 flex items-center gap-2 font-sans text-[11px] font-bold tracking-[0.14em] text-brownred uppercase md:mt-2">
             <span>{dureeLabel(tarif.dureeMinutes)}</span>
             <span className="h-[3px] w-[3px] rounded-full bg-sunflower" />
-            <span>{prixLabel(tarif.prixCentimes)}</span>
+            <Prix prix={prixAfficheTarif(tarif.prixCentimes, prestation?.promotion, prixLabel)} />
           </div>
         )}
+        {prestation && <PastillePromotion promotion={prestation.promotion} className="mt-2" />}
 
         <ul className="mt-4 flex flex-col gap-2.5 border-t border-coffee/10 pt-4 text-[13px] leading-[1.55] text-clay md:mt-[18px]">
           <li>
@@ -322,7 +335,7 @@ export default function FormulaireCarteCadeau({
           disabled={envoi}
           className="mt-5 w-full rounded-full bg-brownred py-4 font-sans text-sm font-bold tracking-[0.04em] text-ivory transition-all duration-200 hover:brightness-110 hover:shadow-[0_10px_24px_-12px_rgba(153,38,43,0.55)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coffee active:scale-[0.98] disabled:cursor-wait disabled:opacity-70 md:mt-6"
         >
-          {envoi ? "Redirection vers le paiement…" : tarif ? `Payer ${prixLabel(tarif.prixCentimes)}` : "Payer"}
+          {envoi ? "Redirection vers le paiement…" : prixAPayer !== null ? `Payer ${prixLabel(prixAPayer)}` : "Payer"}
         </button>
 
         <div aria-live="polite">
@@ -362,6 +375,7 @@ function CarteChoix({
   titre,
   duree,
   prix,
+  promotion = null,
   accroche,
   compacte = false,
 }: {
@@ -370,7 +384,8 @@ function CarteChoix({
   onChange: () => void;
   titre: string;
   duree: string;
-  prix: string;
+  prix: PrixAffiche | null;
+  promotion?: PromotionEnCours | null;
   accroche?: string;
   compacte?: boolean;
 }) {
@@ -402,8 +417,9 @@ function CarteChoix({
       <span className="mt-[7px] flex items-center gap-2 font-sans text-[11px] font-bold tracking-[0.14em] text-brownred uppercase">
         <span>{duree}</span>
         <span className="h-[3px] w-[3px] rounded-full bg-sunflower" />
-        <span>{prix}</span>
+        <Prix prix={prix} />
       </span>
+      <PastillePromotion promotion={promotion} className="mt-2" />
       {accroche && (
         <span className="mt-2 block text-[12.5px] text-clay md:mt-2.5 md:text-[13px]">
           {accroche}

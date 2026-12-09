@@ -2,7 +2,15 @@ import Image from "next/image";
 import Link from "next/link";
 import { getCategories, getPrestations } from "@/lib/data/prestations";
 import { venteEnLigneOuverte } from "@/lib/vente-en-ligne";
-import { grouperParCategorie } from "@/lib/catalogue";
+import { grouperParCategorie, prixAffichePrestation } from "@/lib/catalogue";
+import { prixLabel } from "@/lib/format";
+import { PastillePromotion, Prix } from "@/components/Prix";
+
+// Page prérendue : une Promotion commence et se termine à minuit (Paris) sans
+// action de la praticienne, donc sans revalidatePath. On régénère au plus
+// toutes les 60 s pour que le prix barré n'y survive pas. Le prix réservé est
+// de toute façon calculé en base au moment de la Réservation.
+export const revalidate = 60;
 
 // Section "Nos prestations" (7 cards en dur) masquée pour l'instant : passer à true pour la réafficher.
 const AFFICHER_NOS_PRESTATIONS = false;
@@ -108,8 +116,9 @@ export default async function Home() {
               <div className="mt-[7px] flex items-center gap-2 font-sans text-[11px] font-bold tracking-[0.14em] text-brownred uppercase">
                 <span>{p.duree}</span>
                 <span className="h-[3px] w-[3px] rounded-full bg-sunflower" />
-                <span>{p.prix}</span>
+                <Prix prix={prixAffichePrestation(p, p.promotion, prixLabel)} />
               </div>
+              <PastillePromotion promotion={p.promotion} className="mt-2 self-start" />
               <p
                 className={`mt-2.5 text-[13.5px] leading-[1.6] ${p.miseEnAvant ? "text-[#5c1a18]" : "text-clay"}`}
               >
