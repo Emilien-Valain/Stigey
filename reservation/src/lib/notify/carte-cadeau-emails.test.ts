@@ -12,7 +12,8 @@ vi.mock("./resend", () => ({
   praticienneNom: () => "Sonia Bah",
 }));
 
-import { envoyerCarteCadeau, envoyerNotificationCarteVendue, urlSite } from "./carte-cadeau-emails";
+import { envoyerCarteCadeau, envoyerNotificationCarteVendue } from "./carte-cadeau-emails";
+import { urlSite } from "@/lib/url-site";
 import {
   envoyerConfirmation,
   envoyerNotificationPraticienne,

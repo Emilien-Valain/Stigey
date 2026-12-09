@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Bodoni_Moda, Lato } from "next/font/google";
+import { urlSite } from "@/lib/url-site";
 import "./globals.css";
 
 // Presti Display (charte graphique) n'existe pas en police web ; Bodoni Moda
@@ -18,6 +19,7 @@ const lato = Lato({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(urlSite()),
   title: "Stigey — Head spa à Angers",
   description:
     "Soins et massages du cuir chevelu, moments de relaxation et conseils personnalisés pour cheveux texturés et cuirs chevelus sensibles. Sur rendez-vous, à Angers.",

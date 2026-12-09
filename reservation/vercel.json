@@ -5,5 +5,18 @@
       "path": "/api/cron/rappels",
       "schedule": "0 8 * * *"
     }
+  ],
+  "redirects": [
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.stigey.com"
+        }
+      ],
+      "destination": "https://stigey.com/:path*",
+      "permanent": true
+    }
   ]
 }

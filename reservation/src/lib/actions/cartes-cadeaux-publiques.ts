@@ -3,7 +3,7 @@
 import type { AchatCarteInput } from "@/lib/carte-cadeau/types";
 import { getPrestation } from "@/lib/data/prestations";
 import { libelleSoin } from "@/lib/format";
-import { urlSite } from "@/lib/notify/carte-cadeau-emails";
+import { urlSite } from "@/lib/url-site";
 import { getStripe, type MetadonneesCarte } from "@/lib/stripe";
 import { createPublicClient } from "@/lib/supabase/public";
 import { venteEnLigneOuverte } from "@/lib/vente-en-ligne";

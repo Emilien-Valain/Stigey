@@ -1,6 +1,7 @@
 import type { CarteCadeau } from "@/lib/carte-cadeau/types";
 import { dureeLabel, prixLabel } from "@/lib/format";
 import { getResendClient, adresseExpedition, praticienneEmail, praticienneNom } from "./resend";
+import { urlSite } from "@/lib/url-site";
 import { BROWNRED, CLAY, HAIRLINE, IVORY, emailShell } from "./reservation-emails";
 
 // Emails de la Carte cadeau (ADR-0011) : la carte à l'acheteur (PDF joint) et
@@ -30,17 +31,6 @@ function echapper(texte: string): string {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
-}
-
-// URL absolue du site, pour les liens des emails. SITE_URL en priorité, sinon
-// le domaine de production fourni par Vercel, sinon le serveur de dev local.
-export function urlSite(): string {
-  const brute =
-    process.env.SITE_URL ??
-    (process.env.VERCEL_PROJECT_PRODUCTION_URL
-      ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
-      : "http://localhost:3000");
-  return brute.replace(/\/+$/, "");
 }
 
 export function nomPieceJointe(numero: string): string {
