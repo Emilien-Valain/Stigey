@@ -34,3 +34,46 @@ export function messageCatalogue(error: { message?: string }): string {
   }
   return "Une erreur est survenue. Réessayez dans un instant.";
 }
+
+// Messages des promotions (0011_promotions.sql). `details` est le champ
+// PostgREST (`detail` côté Postgres) : pour un chevauchement, un JSON
+// { soin, promotion } qui nomme le soin et la promotion déjà présente.
+export function messagePromotion(error: { message?: string; details?: string | null }): string {
+  const message = error.message ?? "";
+  if (message.includes("promotion_chevauchement")) {
+    try {
+      const { soin, promotion } = JSON.parse(error.details ?? "") as {
+        soin?: string;
+        promotion?: string;
+      };
+      if (soin && promotion) {
+        return `Le soin « ${soin} » est déjà dans la promotion « ${promotion} » à ces dates.`;
+      }
+    } catch {
+      // Détail illisible : message sans les noms.
+    }
+    return "Un de ces soins est déjà dans une autre promotion à ces dates.";
+  }
+  if (message.includes("promotion_utilisee")) {
+    return "Cette promotion a déjà servi à une réservation ou une carte cadeau : elle ne peut plus être supprimée. Utilisez « Terminer maintenant ».";
+  }
+  if (message.includes("promotion_sans_prestation")) {
+    return "Choisissez au moins un soin.";
+  }
+  if (message.includes("promotion_pourcentage_invalide")) {
+    return "La réduction doit être comprise entre 1 et 90 %.";
+  }
+  if (message.includes("promotion_dates_invalides")) {
+    return "Indiquez une date de début et une date de fin, la fin après le début.";
+  }
+  if (message.includes("promotion_nom_invalide")) {
+    return "Le nom est nécessaire (80 caractères au plus).";
+  }
+  if (message.includes("promotion_a_venir")) {
+    return "Cette promotion n'a pas encore commencé : supprimez-la plutôt.";
+  }
+  if (message.includes("promotion_introuvable") || message.includes("prestation_introuvable")) {
+    return "Les données ont changé entre-temps : rechargez la page puis réessayez.";
+  }
+  return "Une erreur est survenue. Réessayez dans un instant.";
+}
