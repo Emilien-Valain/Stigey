@@ -87,10 +87,11 @@ test("achat d'une carte cadeau, paiement confirmé par webhook, puis Réservatio
   page,
   request,
 }) => {
-  // 1. Achat public : soin à Variantes, formulaire, paiement.
+  // 1. Achat public en deux étapes : soin à Variantes, puis informations et paiement.
   await page.goto("/carte-cadeau");
-  await page.getByRole("radio", { name: SOIN }).check({ force: true });
-  await page.getByRole("radio", { name: VARIANTE }).check({ force: true });
+  await page.getByRole("button", { name: SOIN }).click();
+  await page.getByRole("button", { name: VARIANTE }).click();
+  await expect(page.getByRole("heading", { name: "Vos informations" })).toBeVisible();
   await page.getByPlaceholder("Awa Diallo").fill("Paul Acheteur");
   await page.getByPlaceholder("awa@exemple.fr").fill("paul.acheteur@example.com");
   await page.getByPlaceholder("Nom de la personne qui reçoit le soin").fill(BENEFICIAIRE);
