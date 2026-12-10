@@ -37,6 +37,7 @@ function toItem(r: Awaited<ReturnType<typeof getReservationsAvenir>>[number], ac
     statut: r.statut,
     statutLabel: STATUT_LABELS[r.statut] ?? r.statut,
     actionnable: actionnable && r.statut === "confirmee",
+    reponses: r.reponses,
   };
 }
 
@@ -78,6 +79,7 @@ export default async function ReservationsPage({
               nom: v.nom,
               tarif: `${v.duree} · ${prixDuJourLabel(v.prixCentimes, pct)}`,
             })),
+            questions: p.questions,
           };
         }),
     }))

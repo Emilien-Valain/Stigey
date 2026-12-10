@@ -11,6 +11,12 @@ import {
 import { estDeadlock } from "@/lib/db-erreurs";
 import { dureeReservable } from "@/lib/data/durees";
 import { libelleSoin } from "@/lib/format";
+import {
+  QUESTIONNAIRE_A_RECHARGER,
+  estErreurQuestionnaire,
+  validerReponses,
+  type Reponses,
+} from "@/lib/questionnaire";
 
 function jourSemaineDe(jour: string): number {
   const [y, m, d] = jour.split("-").map(Number);
@@ -84,6 +90,8 @@ export type ReservationInput = {
   nom: string;
   email: string;
   telephone: string;
+  // Questionnaire de la Prestation (ADR-0014), par id de question.
+  reponses?: Reponses;
 };
 
 export type ReservationResult =
@@ -103,6 +111,8 @@ export async function creerReservation(input: ReservationInput): Promise<Reserva
   if (!emailValide(input.email)) {
     return { ok: false, conflit: false, erreur: "Email invalide." };
   }
+  const reponses = validerReponses(input.reponses);
+  if (!reponses.ok) return { ok: false, conflit: false, erreur: QUESTIONNAIRE_A_RECHARGER };
 
   const supabase = createPublicClient();
   const rpcArgs = {
@@ -114,6 +124,7 @@ export async function creerReservation(input: ReservationInput): Promise<Reserva
     p_email: input.email,
     p_telephone: input.telephone || null,
     p_variante_id: input.varianteId ?? null,
+    p_reponses: reponses.valeur,
   };
   let resultat = await supabase.rpc("creer_reservation", rpcArgs);
 
@@ -130,6 +141,9 @@ export async function creerReservation(input: ReservationInput): Promise<Reserva
     // jamais une erreur opaque.
     if (error.code === "23P01") {
       return { ok: false, conflit: true };
+    }
+    if (estErreurQuestionnaire(error.message ?? "")) {
+      return { ok: false, conflit: false, erreur: QUESTIONNAIRE_A_RECHARGER };
     }
     console.error("creer_reservation RPC error:", JSON.stringify(error));
     return { ok: false, conflit: false, erreur: error.message };

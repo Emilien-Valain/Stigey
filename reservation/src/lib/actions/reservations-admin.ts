@@ -24,6 +24,12 @@ import { NON_CONNECTEE } from "./resultat";
 import { estDeadlock } from "@/lib/db-erreurs";
 import { dureeReservable } from "@/lib/data/durees";
 import { libelleSoin, minutesEntre } from "@/lib/format";
+import {
+  QUESTIONNAIRE_A_RECHARGER,
+  estErreurQuestionnaire,
+  validerReponses,
+  type ReponseFigee,
+} from "@/lib/questionnaire";
 
 function ajouterMinutes(heure: string, minutes: number): string {
   const [h, m] = heure.split(":").map(Number);
@@ -333,6 +339,7 @@ function messageCreation(message: string): string {
   if (message.includes("jour_passe")) return JOUR_PASSE;
   if (message.includes("contact_manquant")) return CONTACT_MANQUANT;
   if (message.includes("coordonnees_incompletes")) return "Le nom du client est nécessaire.";
+  if (estErreurQuestionnaire(message)) return QUESTIONNAIRE_A_RECHARGER;
   return MESSAGE_GENERIQUE;
 }
 
@@ -369,6 +376,9 @@ export async function creerReservationAdmin(
   if (!nom) return { error: "Le nom du client est nécessaire." };
   const contact = validerContact(brut.email, brut.telephone);
   if ("error" in contact) return contact;
+  // Questionnaire (ADR-0014) : facultatif pour la praticienne.
+  const reponses = validerReponses(brut.reponses);
+  if (!reponses.ok) return { error: QUESTIONNAIRE_A_RECHARGER };
 
   const creer = () =>
     supabase
@@ -381,6 +391,7 @@ export async function creerReservationAdmin(
         p_nom: nom,
         p_email: contact.email,
         p_telephone: contact.telephone,
+        p_reponses: reponses.valeur,
       })
       .single<ReservationCreee>();
 
@@ -419,4 +430,57 @@ export async function creerReservationAdmin(
   });
 
   return {};
+}
+
+export type ReponsesPrecedentes = {
+  id: string;
+  jour: string; // "YYYY-MM-DD"
+  prestation: string;
+  reponses: ReponseFigee[];
+};
+
+// Réponses au Questionnaire des autres Réservations du même email (ADR-0014),
+// les plus récentes d'abord. Admin seulement : sur le site, n'importe qui
+// pourrait taper l'email d'une autre personne. Sans email : aucune.
+export async function listerReponsesPrecedentes(
+  reservationId: unknown,
+): Promise<{ error?: string; reservations?: ReponsesPrecedentes[] }> {
+  const supabase = await createClient();
+  if (!(await estPraticienneConnectee(supabase))) return NON_CONNECTEE;
+  if (!uuidValide(reservationId)) return { error: "Réservation introuvable." };
+
+  const { data: resa } = await supabase
+    .from("reservations")
+    .select("email")
+    .eq("id", reservationId)
+    .maybeSingle();
+  if (!resa?.email) return { reservations: [] };
+
+  // ilike sans joker : même adresse, casse ignorée.
+  const email = resa.email.replace(/[\\%_]/g, (c: string) => `\\${c}`);
+  const { data, error } = await supabase
+    .from("reservations")
+    .select("id, jour, variante_nom, reponses, prestations(nom)")
+    .ilike("email", email)
+    .neq("id", reservationId)
+    .neq("reponses", "[]")
+    .order("jour", { ascending: false })
+    .limit(10);
+  if (error) return { error: MESSAGE_GENERIQUE };
+
+  type Ligne = {
+    id: string;
+    jour: string;
+    variante_nom: string | null;
+    reponses: ReponseFigee[];
+    prestations: { nom: string } | null;
+  };
+  return {
+    reservations: (data as unknown as Ligne[]).map((r) => ({
+      id: r.id,
+      jour: r.jour,
+      prestation: libelleSoin(r.prestations?.nom ?? "", r.variante_nom),
+      reponses: r.reponses,
+    })),
+  };
 }

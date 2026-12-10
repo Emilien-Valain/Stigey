@@ -12,7 +12,9 @@ vi.mock("@/lib/actions/reservations-admin", () => ({
   reporterReservation: vi.fn(),
   listerCreneauxPourNouvelleReservation: vi.fn(),
   creerReservationAdmin: vi.fn(),
+  listerReponsesPrecedentes: vi.fn(async () => ({ reservations: [] })),
 }));
+import { listerReponsesPrecedentes } from "@/lib/actions/reservations-admin";
 
 beforeEach(() => replace.mockClear());
 afterEach(cleanup);
@@ -37,6 +39,7 @@ function resa(id: string, champs: Partial<ReservationItem> = {}): ReservationIte
     statut: "confirmee",
     statutLabel: "Confirmée",
     actionnable: true,
+    reponses: [],
     ...champs,
   };
 }
@@ -199,5 +202,47 @@ describe("promotions", () => {
     const carte = screen.getAllByText("Nadia Ben Salem")[0].closest("div.rounded-2xl") as HTMLElement;
     await userEvent.click(within(carte).getByRole("button", { name: "Détail" }));
     expect(screen.getByText("32 € (au lieu de 40 €, Offre de janvier)")).toBeTruthy();
+  });
+});
+
+describe("questionnaire dans le détail", () => {
+  it("affiche les réponses du soin et celles des réservations précédentes du même email", async () => {
+    vi.mocked(listerReponsesPrecedentes).mockResolvedValueOnce({
+      reservations: [
+        {
+          id: "ancienne",
+          jour: "2026-10-02",
+          prestation: "Diagnostic",
+          reponses: [{ question: "Première visite ?", type: "oui_non", valeur: true }],
+        },
+      ],
+    });
+    render(
+      <ReservationsClient
+        avenir={[
+          resa("q1", {
+            reponses: [
+              { question: "Longueur de vos cheveux", type: "choix_unique", valeur: "Longs" },
+              { question: "Comment nous avez-vous connus ?", type: "choix_multiple", valeur: ["Instagram", "Google"] },
+            ],
+          }),
+        ]}
+        historique={[]}
+        periode="3m"
+        groupes={[]}
+      />,
+    );
+    expect(screen.getAllByText("Questionnaire rempli").length).toBeGreaterThan(0);
+    const carte = screen.getAllByText("Nadia Ben Salem")[0].closest("div.rounded-2xl") as HTMLElement;
+    await userEvent.click(within(carte).getByRole("button", { name: "Détail" }));
+
+    const questionnaire = screen.getByRole("region", { name: "Questionnaire" });
+    expect(within(questionnaire).getByText("Longs")).toBeTruthy();
+    expect(within(questionnaire).getByText("Instagram, Google")).toBeTruthy();
+
+    const precedentes = await screen.findByRole("region", { name: "Réponses précédentes" });
+    expect(within(precedentes).getByText(/Diagnostic/)).toBeTruthy();
+    expect(within(precedentes).getByText("Oui")).toBeTruthy();
+    expect(listerReponsesPrecedentes).toHaveBeenCalledWith("q1");
   });
 });

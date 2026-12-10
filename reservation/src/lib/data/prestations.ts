@@ -2,6 +2,7 @@ import { createPublicClient } from "@/lib/supabase/public";
 import { dureeLabel, prixLabel } from "@/lib/format";
 import { resumeTarifs } from "@/lib/catalogue";
 import type { PromotionEnCours } from "@/lib/promotion/types";
+import type { Question } from "@/lib/questionnaire";
 
 // Source unique pour Accueil, Prestations et le tunnel de Réservation
 // (remplace l'ancien export statique de lib/prestations.ts).
@@ -40,6 +41,8 @@ export type Prestation = {
   // Vendable en Carte cadeau (case cochée par défaut, voir CONTEXT.md : Offrable).
   offrable: boolean;
   image: string;
+  // Questionnaire (ADR-0014), dans l'ordre de la praticienne ; vide = aucun.
+  questions: Question[];
 };
 
 export type Categorie = {
@@ -60,6 +63,7 @@ type Row = {
   duree_minutes: number | null;
   prix_centimes: number | null;
   variantes_prestations: VarianteRow[];
+  questions_prestations: Question[];
   accroche: string;
   description: string;
   description_mobile: string | null;
@@ -71,7 +75,7 @@ type Row = {
 };
 
 const COLONNES =
-  "id, nom, duree_minutes, prix_centimes, accroche, description, description_mobile, cible, categorie_id, mise_en_avant, offrable, image_url, variantes_prestations(id, nom, duree_minutes, prix_centimes)";
+  "id, nom, duree_minutes, prix_centimes, accroche, description, description_mobile, cible, categorie_id, mise_en_avant, offrable, image_url, variantes_prestations(id, nom, duree_minutes, prix_centimes), questions_prestations(id, libelle, type, choix, obligatoire)";
 
 function toVariante(row: VarianteRow): Variante {
   return {
@@ -128,6 +132,7 @@ function toPrestation(row: Row, promotions: Map<string, PromotionEnCours>): Pres
     promotion: promotions.get(row.id) ?? null,
     offrable: row.offrable,
     image: row.image_url,
+    questions: row.questions_prestations,
   };
 }
 
@@ -139,8 +144,10 @@ export async function getPrestations(): Promise<Prestation[]> {
       .select(COLONNES)
       .eq("actif", true)
       .eq("variantes_prestations.actif", true)
+      .eq("questions_prestations.actif", true)
       .order("ordre", { ascending: true })
-      .order("ordre", { ascending: true, referencedTable: "variantes_prestations" }),
+      .order("ordre", { ascending: true, referencedTable: "variantes_prestations" })
+      .order("ordre", { ascending: true, referencedTable: "questions_prestations" }),
     promotionsEnCours(supabase),
   ]);
 
@@ -157,7 +164,9 @@ export async function getPrestation(id: string): Promise<Prestation | undefined>
       .eq("id", id)
       .eq("actif", true)
       .eq("variantes_prestations.actif", true)
+      .eq("questions_prestations.actif", true)
       .order("ordre", { ascending: true, referencedTable: "variantes_prestations" })
+      .order("ordre", { ascending: true, referencedTable: "questions_prestations" })
       .maybeSingle(),
     promotionsEnCours(supabase),
   ]);

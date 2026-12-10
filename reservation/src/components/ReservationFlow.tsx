@@ -10,6 +10,13 @@ import type { Slot } from "@/lib/creneaux";
 import { emailValide } from "@/lib/validation";
 import { libelleSoin, prixLabel } from "@/lib/format";
 import { PastillePromotion, Prix } from "@/components/Prix";
+import ChampsQuestionnaire from "@/components/ChampsQuestionnaire";
+import {
+  QUESTIONNAIRE_A_RECHARGER,
+  questionnaireComplet,
+  reponsesAEnvoyer,
+  type Reponses,
+} from "@/lib/questionnaire";
 
 const STEP_LABELS = ["Le soin", "Le créneau", "Vos coordonnées", "Confirmé"];
 
@@ -43,6 +50,8 @@ export default function ReservationFlow({
   const [email, setEmail] = useState("");
   const [tel, setTel] = useState("");
   const [rgpd, setRgpd] = useState(false);
+  // Questionnaire du soin (ADR-0014), par id de question.
+  const [reponses, setReponses] = useState<Reponses>({});
   // Cartes dont le détail (description, options, public) est déplié.
   const [detailsOuverts, setDetailsOuverts] = useState<Set<string>>(new Set());
 
@@ -122,7 +131,14 @@ export default function ReservationFlow({
   const step2Ok = !!(jourTs && heure);
   const emailTouche = email.trim().length > 0;
   const emailInvalide = emailTouche && !emailValide(email);
-  const step3Ok = !!(nom.trim() && email.trim() && emailValide(email) && rgpd);
+  const questions = soin?.questions ?? [];
+  const step3Ok = !!(
+    nom.trim() &&
+    email.trim() &&
+    emailValide(email) &&
+    rgpd &&
+    questionnaireComplet(questions, reponses)
+  );
 
   function basculerDetail(id: string) {
     setDetailsOuverts((prev) => {
@@ -143,6 +159,7 @@ export default function ReservationFlow({
     setEmail("");
     setTel("");
     setRgpd(false);
+    setReponses({});
     setErreur(null);
     setIcs(null);
   }
@@ -159,6 +176,10 @@ export default function ReservationFlow({
       nom,
       email,
       telephone: tel,
+      // Seulement les questions de ce soin : un autre soin a pu être regardé avant.
+      reponses: reponsesAEnvoyer(
+        Object.fromEntries(questions.filter((q) => q.id in reponses).map((q) => [q.id, reponses[q.id]])),
+      ),
     });
     setEnvoi(false);
 
@@ -176,6 +197,8 @@ export default function ReservationFlow({
       getCreneauxDisponibles(soinId, toISODate(jourDate), varianteId ?? undefined)
         .then(setSlots)
         .finally(() => setSlotsLoading(false));
+    } else if (resultat.erreur === QUESTIONNAIRE_A_RECHARGER) {
+      setErreur(QUESTIONNAIRE_A_RECHARGER);
     } else {
       setErreur("Votre réservation n'a pas pu être enregistrée. Réessayez dans un instant.");
     }
@@ -533,6 +556,22 @@ export default function ReservationFlow({
                   />
                 </label>
               </div>
+
+              {questions.length > 0 && (
+                <section aria-labelledby="titre-questionnaire" className="mt-6 md:mt-8 md:max-w-[560px]">
+                  <h3 id="titre-questionnaire" className="font-serif text-[22px] font-normal md:text-[26px]">
+                    Quelques questions
+                  </h3>
+                  <div className="mt-3">
+                    <ChampsQuestionnaire
+                      questions={questions}
+                      reponses={reponses}
+                      onChange={setReponses}
+                      contexte="site"
+                    />
+                  </div>
+                </section>
+              )}
 
               <div className="mt-[18px] flex items-start gap-2.5 md:mt-[22px] md:max-w-[560px] md:gap-3">
                 <button

@@ -8,6 +8,8 @@ import {
   listerCreneauxPourNouvelleReservation,
 } from "@/lib/actions/reservations-admin";
 import { jourCourtLabel } from "@/lib/calendrier";
+import ChampsQuestionnaire from "@/components/ChampsQuestionnaire";
+import { reponsesAEnvoyer, type Question, type Reponses } from "@/lib/questionnaire";
 
 // Soins actifs du catalogue, groupés par Catégorie dans l'ordre de la
 // praticienne (ADR-0008). `tarif` est "" quand le soin a des Variantes.
@@ -16,6 +18,8 @@ export type SoinReservable = {
   nom: string;
   tarif: string;
   variantes: { id: string; nom: string; tarif: string }[];
+  // Questionnaire du soin (ADR-0014) : facultatif quand la praticienne saisit.
+  questions: Question[];
 };
 export type GroupeSoins = { id: string; categorie: string; soins: SoinReservable[] };
 
@@ -52,6 +56,7 @@ export default function NouvelleReservation({
   const [nom, setNom] = useState("");
   const [email, setEmail] = useState("");
   const [telephone, setTelephone] = useState("");
+  const [reponses, setReponses] = useState<Reponses>({});
   const [chargement, setChargement] = useState(false);
   const [envoi, setEnvoi] = useState(false);
   const [erreur, setErreur] = useState("");
@@ -77,6 +82,7 @@ export default function NouvelleReservation({
   function changerSoin(p: string) {
     setPrestationId(p);
     setVarianteId("");
+    setReponses({});
     setErreur("");
     chargerCreneaux(p, "", jour);
   }
@@ -109,6 +115,7 @@ export default function NouvelleReservation({
       nom,
       email,
       telephone,
+      reponses: reponsesAEnvoyer(reponses),
     });
     setEnvoi(false);
     if (resultat.conflit) {
@@ -235,6 +242,18 @@ export default function NouvelleReservation({
           Email ou téléphone, au moins l&apos;un des deux. Avec un email, le client reçoit la
           confirmation et l&apos;invitation agenda ; sans email, rien ne part.
         </p>
+
+        {soin && soin.questions.length > 0 && (
+          <fieldset>
+            <legend className={ETIQUETTE}>Questionnaire (facultatif ici)</legend>
+            <ChampsQuestionnaire
+              questions={soin.questions}
+              reponses={reponses}
+              onChange={setReponses}
+              contexte="admin"
+            />
+          </fieldset>
+        )}
 
         {erreur && (
           <div

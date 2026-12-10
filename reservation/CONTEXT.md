@@ -48,6 +48,15 @@ au plus une Promotion à une date donnée. Le prix réduit est figé sur la Rés
 ou la Carte, avec le prix initial. Distincte de la Mise en avant. Voir ADR-0013.
 _Avoid_: Promo, remise, réduction, soldes, code promo
 
+**Questionnaire**:
+Les questions qu'une Prestation pose à la cliente quand elle la réserve (ex.
+« Longueur de vos cheveux », « Première visite ? »). Texte court, choix unique,
+choix multiples ou oui/non ; chaque question est obligatoire ou non. Jamais de
+question de santé (ADR-0005). Les réponses sont figées sur la Réservation et se
+lisent dans l'admin, avec celles des Réservations précédentes du même email.
+Voir ADR-0014.
+_Avoid_: Formulaire de santé, intake, fiche, sondage
+
 **Réservation**:
 L'acte par lequel un client bloque un créneau horaire pour une prestation donnée.
 Confirmée dès sa création (pas d'état « en attente » : aucun paiement en ligne).

@@ -12,6 +12,8 @@ import {
 } from "@/lib/actions/reservations-admin";
 import { jourCourtLabel } from "@/lib/calendrier";
 import NouvelleReservation, { type GroupeSoins } from "./NouvelleReservation";
+import ReponsesQuestionnaire from "./ReponsesQuestionnaire";
+import type { ReponseFigee } from "@/lib/questionnaire";
 import {
   PERIODE_DEFAUT,
   PERIODES,
@@ -43,6 +45,8 @@ type Item = {
   statut: string;
   statutLabel: string;
   actionnable: boolean;
+  // Réponses au Questionnaire du soin (ADR-0014), figées à la réservation.
+  reponses: ReponseFigee[];
 };
 
 export type { Item as ReservationItem };
@@ -518,6 +522,7 @@ export default function ReservationsClient({
                         {r.carteCadeau}
                       </div>
                     )}
+                    {r.reponses.length > 0 && <PastilleQuestionnaire />}
                     {!r.email && (
                       <div className="mt-0.5 text-[11.5px]">
                         <SansEmail />
@@ -621,6 +626,7 @@ export default function ReservationsClient({
                       {r.carteCadeau}
                     </div>
                   )}
+                  {r.reponses.length > 0 && <PastilleQuestionnaire />}
                 </div>
                 <div>
                   <StatusChip label={r.statutLabel} />
@@ -696,6 +702,12 @@ export default function ReservationsClient({
               last
             />
           </div>
+          <ReponsesQuestionnaire
+            key={detail.id}
+            reservationId={detail.id}
+            reponses={detail.reponses}
+            avecEmail={detail.email !== ""}
+          />
           <div className="mt-5 flex flex-wrap gap-2">
             {detail.actionnable && (
               <>
@@ -783,6 +795,10 @@ export default function ReservationsClient({
 // praticienne prévient la cliente elle-même.
 function SansEmail() {
   return <span className="font-bold text-brownred">Sans email</span>;
+}
+
+function PastilleQuestionnaire() {
+  return <div className="mt-0.5 text-[11.5px] text-taupe">Questionnaire rempli</div>;
 }
 
 function Ligne({

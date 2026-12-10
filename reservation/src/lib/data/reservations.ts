@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { dureeLabel, libelleSoin, minutesEntre } from "@/lib/format";
+import type { ReponseFigee } from "@/lib/questionnaire";
 
 export type Statut = "confirmee" | "annulee" | "honoree" | "no_show";
 
@@ -31,6 +32,8 @@ export type ReservationAvecPrestation = {
   prixInitialCentimes: number | null;
   promotionId: string | null;
   promotionNom: string | null;
+  // Réponses au Questionnaire, figées à la réservation (ADR-0014).
+  reponses: ReponseFigee[];
 };
 
 type Row = {
@@ -50,10 +53,11 @@ type Row = {
   prestations: { nom: string } | null;
   cartes_cadeaux: { numero: string } | null;
   promotions: { nom: string } | null;
+  reponses: ReponseFigee[];
 };
 
 const SELECT =
-  "id, jour, heure_debut, heure_fin, nom, email, telephone, statut, origine, variante_nom, prix_centimes, prix_initial_centimes, promotion_id, prestations(nom), cartes_cadeaux(numero), promotions(nom)";
+  "id, jour, heure_debut, heure_fin, nom, email, telephone, statut, origine, variante_nom, prix_centimes, prix_initial_centimes, promotion_id, reponses, prestations(nom), cartes_cadeaux(numero), promotions(nom)";
 
 function toReservation(row: Row): ReservationAvecPrestation {
   return {
@@ -76,6 +80,7 @@ function toReservation(row: Row): ReservationAvecPrestation {
     prixInitialCentimes: row.prix_initial_centimes,
     promotionId: row.promotion_id,
     promotionNom: row.promotions?.nom ?? null,
+    reponses: row.reponses,
   };
 }
 

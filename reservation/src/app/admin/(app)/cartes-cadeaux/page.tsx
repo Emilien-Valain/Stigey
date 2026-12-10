@@ -42,6 +42,7 @@ export default async function CartesCadeauxPage() {
       origine: c.origine,
       etat: c.etat,
       envoyeeLe: c.envoyeeLe ? DATE_ENVOI.format(new Date(c.envoyeeLe)) : "",
+      questions: prestations.find((p) => p.id === c.prestationId)?.questions ?? [],
     }));
 
   // Vente au salon au prix du jour : celui que creer_carte_salon appliquera.

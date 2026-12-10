@@ -17,6 +17,11 @@ import {
   validerContact,
 } from "@/lib/saisie-admin";
 import { estDeadlock } from "@/lib/db-erreurs";
+import {
+  QUESTIONNAIRE_A_RECHARGER,
+  estErreurQuestionnaire,
+  validerReponses,
+} from "@/lib/questionnaire";
 import { emailValide, uuidValide } from "@/lib/validation";
 import { NON_CONNECTEE, type ResultatAction } from "./resultat";
 import type { CarteCadeau } from "@/lib/carte-cadeau/types";
@@ -275,6 +280,7 @@ function messageReservationCarte(message: string, valableJusquAu: string): strin
   }
   if (message.includes("coordonnees_incompletes")) return "Le nom du bénéficiaire est nécessaire.";
   if (message.includes("contact_manquant")) return CONTACT_MANQUANT;
+  if (estErreurQuestionnaire(message)) return QUESTIONNAIRE_A_RECHARGER;
   return MESSAGE_GENERIQUE;
 }
 
@@ -307,6 +313,9 @@ export async function creerReservationDepuisCarte(
   if (!nom) return { error: "Le nom du bénéficiaire est nécessaire." };
   const contact = validerContact(brut.email, brut.telephone);
   if ("error" in contact) return contact;
+  // Questionnaire du soin de la carte (ADR-0014) : facultatif ici.
+  const reponses = validerReponses(brut.reponses);
+  if (!reponses.ok) return { error: QUESTIONNAIRE_A_RECHARGER };
 
   const carte = await getCarteCadeau(brut.carteId, supabase);
   if (!carte) return CARTE_INTROUVABLE;
@@ -321,6 +330,7 @@ export async function creerReservationDepuisCarte(
         p_nom: nom,
         p_email: contact.email,
         p_telephone: contact.telephone,
+        p_reponses: reponses.valeur,
       })
       .single<ReservationCreee>();
 

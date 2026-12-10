@@ -29,7 +29,11 @@ export function messageCatalogue(error: { message?: string }): string {
   if (message.includes("duree_prix_requis")) {
     return "La durée et le prix sont nécessaires.";
   }
-  if (message.includes("prestation_introuvable") || message.includes("variante_introuvable")) {
+  if (
+    message.includes("prestation_introuvable") ||
+    message.includes("variante_introuvable") ||
+    message.includes("question_introuvable")
+  ) {
     return "Cette prestation a changé entre-temps : rechargez la page puis réessayez.";
   }
   return "Une erreur est survenue. Réessayez dans un instant.";

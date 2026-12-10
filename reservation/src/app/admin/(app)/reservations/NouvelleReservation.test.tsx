@@ -17,7 +17,30 @@ const GROUPES: GroupeSoins[] = [
   {
     id: "c-soins",
     categorie: "Soins du cuir chevelu",
-    soins: [{ id: "p-diag", nom: "Diagnostic", tarif: "1 h · 40 €", variantes: [] }],
+    soins: [
+      {
+        id: "p-diag",
+        nom: "Diagnostic",
+        tarif: "1 h · 40 €",
+        variantes: [],
+        questions: [
+          {
+            id: "00000000-0000-4000-8000-000000000001",
+            libelle: "Longueur de vos cheveux",
+            type: "choix_unique",
+            choix: ["Courts", "Longs"],
+            obligatoire: true,
+          },
+          {
+            id: "00000000-0000-4000-8000-000000000002",
+            libelle: "Première visite ?",
+            type: "oui_non",
+            choix: [],
+            obligatoire: false,
+          },
+        ],
+      },
+    ],
   },
   {
     id: "c-coiffage",
@@ -31,6 +54,7 @@ const GROUPES: GroupeSoins[] = [
           { id: "v-tresses", nom: "Tresses", tarif: "1 h 30 · 60 €" },
           { id: "v-chignon", nom: "Chignon", tarif: "1 h · 40 €" },
         ],
+        questions: [],
       },
     ],
   },
@@ -93,8 +117,25 @@ describe("Nouvelle réservation", () => {
       nom: "Mariam Coulibaly",
       email: "",
       telephone: "06 33 81 29 54",
+      reponses: {},
     });
     expect((await screen.findByRole("status")).textContent).toMatch(/prévenir le client par téléphone/);
+  });
+
+  it("le questionnaire du soin reste facultatif ; les réponses données partent avec la réservation", async () => {
+    rendu();
+    await userEvent.selectOptions(screen.getByLabelText("Soin"), "p-diag");
+    expect(screen.getByText(/aucune information de santé/)).toBeTruthy();
+    await userEvent.click(screen.getByRole("radio", { name: "Oui" }));
+    await choisirJour("2096-06-05");
+    await userEvent.click(await screen.findByRole("button", { name: "10:00" }));
+    await userEvent.type(screen.getByLabelText("Nom du client"), "Mariam Coulibaly");
+    await userEvent.type(screen.getByLabelText("Téléphone"), "06 33 81 29 54");
+    await userEvent.click(screen.getByRole("button", { name: "Créer la réservation" }));
+
+    expect(creerReservationAdmin).toHaveBeenCalledWith(
+      expect.objectContaining({ reponses: { "00000000-0000-4000-8000-000000000002": true } }),
+    );
   });
 
   it("bloque sans email ni téléphone, sans appeler le serveur", async () => {

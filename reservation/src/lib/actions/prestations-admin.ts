@@ -6,6 +6,7 @@ import { estPraticienneConnectee } from "@/lib/supabase/praticienne";
 import { messageCatalogue } from "@/lib/db-erreurs";
 import { listerImagesPrestations } from "@/lib/images-prestations";
 import { uuidValide, validerOrdre, validerPrestation } from "@/lib/validation";
+import { validerQuestions } from "@/lib/questionnaire";
 import { NON_CONNECTEE, type ResultatAction } from "./resultat";
 
 function revalider() {
@@ -24,6 +25,9 @@ export async function enregistrerPrestation(input: unknown): Promise<ResultatAct
   const validation = validerPrestation(input);
   if (!validation.ok) return { error: validation.erreur };
   const p = validation.valeur;
+  // Questionnaire (ADR-0014) : liste complète, dans l'ordre de la praticienne.
+  const questions = validerQuestions((input as { questions?: unknown }).questions);
+  if (!questions.ok) return { error: questions.erreur };
 
   if (p.image && !(await listerImagesPrestations()).includes(p.image)) {
     return { error: "Image introuvable." };
@@ -50,6 +54,13 @@ export async function enregistrerPrestation(input: unknown): Promise<ResultatAct
       nom: v.nom,
       duree_minutes: v.dureeMinutes,
       prix_centimes: v.prixCentimes,
+    })),
+    p_questions: questions.valeur.map((q) => ({
+      ...(q.id ? { id: q.id } : {}),
+      libelle: q.libelle,
+      type: q.type,
+      choix: q.choix,
+      obligatoire: q.obligatoire,
     })),
   });
 

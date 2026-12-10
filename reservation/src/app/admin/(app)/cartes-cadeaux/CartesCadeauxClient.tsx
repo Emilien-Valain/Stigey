@@ -14,6 +14,8 @@ import {
 } from "@/lib/actions/cartes-cadeaux-admin";
 import type { EtatCarte, OrigineCarte } from "@/lib/carte-cadeau/types";
 import { jourCourtLabel } from "@/lib/calendrier";
+import ChampsQuestionnaire from "@/components/ChampsQuestionnaire";
+import { reponsesAEnvoyer, type Question, type Reponses } from "@/lib/questionnaire";
 
 export type CarteItem = {
   id: string;
@@ -31,6 +33,8 @@ export type CarteItem = {
   origine: OrigineCarte;
   etat: EtatCarte;
   envoyeeLe: string; // « 6 décembre 2026 à 14:32 », "" si jamais partie par email
+  // Questionnaire actuel du soin de la carte (ADR-0014), facultatif ici.
+  questions: Question[];
 };
 
 // La carte a une adresse mais n'est jamais partie : à renvoyer.
@@ -552,6 +556,7 @@ function ReservationDepuisCarte({
   const [nom, setNom] = useState(carte.beneficiaire);
   const [email, setEmail] = useState("");
   const [telephone, setTelephone] = useState("");
+  const [reponses, setReponses] = useState<Reponses>({});
   const [chargement, setChargement] = useState(false);
   const [envoi, setEnvoi] = useState(false);
   const [erreur, setErreur] = useState("");
@@ -578,6 +583,7 @@ function ReservationDepuisCarte({
       nom,
       email,
       telephone,
+      reponses: reponsesAEnvoyer(reponses),
     });
     setEnvoi(false);
     if (resultat.conflit) {
@@ -641,6 +647,20 @@ function ReservationDepuisCarte({
         Email ou téléphone, au moins l&apos;un des deux. Avec un email, le bénéficiaire reçoit la
         confirmation (« Réglé par carte cadeau ») avec l&apos;invitation agenda.
       </p>
+
+      {carte.questions.length > 0 && (
+        <fieldset>
+          <legend className="mb-1.5 block font-sans text-[9.5px] font-bold tracking-[0.2em] text-taupe uppercase">
+            Questionnaire (facultatif ici)
+          </legend>
+          <ChampsQuestionnaire
+            questions={carte.questions}
+            reponses={reponses}
+            onChange={setReponses}
+            contexte="admin"
+          />
+        </fieldset>
+      )}
 
       <Erreur message={erreur} />
       <div className="mt-1.5 flex gap-2.5">

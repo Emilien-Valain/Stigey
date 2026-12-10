@@ -33,6 +33,7 @@ function carte(etat: CarteItem["etat"], envoyeeLe = "6 décembre 2026 à 14:32")
     origine: "salon",
     etat,
     envoyeeLe,
+    questions: [],
   };
 }
 

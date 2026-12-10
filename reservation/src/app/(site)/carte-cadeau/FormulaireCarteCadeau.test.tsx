@@ -28,6 +28,7 @@ function prestation(p: Partial<Prestation> & Pick<Prestation, "id" | "nom">): Pr
     promotion: null,
     offrable: true,
     image: "",
+    questions: [],
     ...p,
   };
 }

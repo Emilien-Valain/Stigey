@@ -17,10 +17,21 @@ import {
   supprimerCategorie,
 } from "@/lib/actions/categories-admin";
 import type { ResultatAction } from "@/lib/actions/resultat";
+import { estChoix, LIBELLES_TYPE, TYPES_QUESTION, type TypeQuestion } from "@/lib/questionnaire";
 
 // Voir CONTEXT.md : Variante. `cle` identifie la ligne dans le formulaire
 // (les nouvelles n'ont pas encore d'id en base).
 type FormVariante = { cle: string; id?: string; nom: string; duree: number; prix: number };
+
+// Voir CONTEXT.md : Questionnaire. `choix` : une réponse possible par ligne.
+type FormQuestion = {
+  cle: string;
+  id?: string;
+  libelle: string;
+  type: TypeQuestion;
+  choix: string;
+  obligatoire: boolean;
+};
 
 type Form = {
   id?: string;
@@ -37,6 +48,8 @@ type Form = {
   // Vide = prestation simple (durée et prix ci-dessus) ; sinon ce sont les
   // variantes qui portent durée et prix.
   variantes: FormVariante[];
+  // Vide = pas de questionnaire.
+  questions: FormQuestion[];
 };
 
 type FormCategorie = { id?: string; nom: string };
@@ -62,6 +75,14 @@ function versForm(categorieId: string, p?: Prestation): Form {
           duree: v.dureeMinutes,
           prix: Math.round(v.prixCentimes / 100),
         })),
+        questions: p.questions.map((q) => ({
+          cle: q.id,
+          id: q.id,
+          libelle: q.libelle,
+          type: q.type,
+          choix: q.choix.join("\n"),
+          obligatoire: q.obligatoire,
+        })),
       }
     : {
         categorieId,
@@ -75,6 +96,7 @@ function versForm(categorieId: string, p?: Prestation): Form {
         description: "",
         cible: "",
         variantes: [],
+        questions: [],
       };
 }
 
@@ -141,6 +163,13 @@ export default function PrestationsClient({
           accroche: form.accroche,
           description: form.description,
           cible: form.cible,
+          questions: form.questions.map((q) => ({
+            id: q.id,
+            libelle: q.libelle,
+            type: q.type,
+            choix: estChoix(q.type) ? q.choix.split("\n") : [],
+            obligatoire: q.obligatoire,
+          })),
         }),
       setErreur,
     );
@@ -216,6 +245,38 @@ export default function PrestationsClient({
       if (!f) return f;
       const ordre = deplacer(f.variantes.map((v) => v.cle), cle, sens);
       return { ...f, variantes: ordre.map((c) => f.variantes.find((v) => v.cle === c)!) };
+    });
+  }
+
+  function majQuestion(cle: string, changes: Partial<FormQuestion>) {
+    setForm((f) =>
+      f ? { ...f, questions: f.questions.map((q) => (q.cle === cle ? { ...q, ...changes } : q)) } : f,
+    );
+  }
+
+  function ajouterQuestion() {
+    setForm((f) =>
+      f
+        ? {
+            ...f,
+            questions: [
+              ...f.questions,
+              { cle: crypto.randomUUID(), libelle: "", type: "choix_unique", choix: "", obligatoire: false },
+            ],
+          }
+        : f,
+    );
+  }
+
+  function retirerQuestion(cle: string) {
+    setForm((f) => (f ? { ...f, questions: f.questions.filter((q) => q.cle !== cle) } : f));
+  }
+
+  function deplacerQuestion(cle: string, sens: "haut" | "bas") {
+    setForm((f) => {
+      if (!f) return f;
+      const ordre = deplacer(f.questions.map((q) => q.cle), cle, sens);
+      return { ...f, questions: ordre.map((c) => f.questions.find((q) => q.cle === c)!) };
     });
   }
 
@@ -330,6 +391,11 @@ export default function PrestationsClient({
                       </li>
                     ))}
                   </ul>
+                )}
+                {p.questions.length > 0 && (
+                  <div className="mt-2 font-sans text-[9.5px] font-bold tracking-[0.16em] text-taupe uppercase">
+                    Questionnaire · {p.questions.length} question{p.questions.length > 1 ? "s" : ""}
+                  </div>
                 )}
                 <p className="mt-3 text-[13px] leading-[1.6] text-clay">{p.accroche}</p>
                 <div className="mt-3.5 font-sans text-[9.5px] font-bold tracking-[0.18em] text-taupe uppercase">
@@ -513,6 +579,95 @@ export default function PrestationsClient({
                 className="mt-3 min-h-[44px] rounded-full bg-coffee/[0.06] px-5 text-[10px] font-bold tracking-[0.14em] text-coffee uppercase"
               >
                 Ajouter une variante
+              </button>
+            </fieldset>
+            <fieldset className="md:col-span-2">
+              <legend className="mb-1.5 font-sans text-[9.5px] font-bold tracking-[0.2em] text-taupe uppercase">
+                Questionnaire (facultatif)
+              </legend>
+              {form.questions.length === 0 ? (
+                <p className="text-[12.5px] leading-[1.55] text-clay">
+                  Des questions à poser à la cliente quand elle réserve ce soin en ligne (longueur
+                  des cheveux, première visite…). Jamais de question de santé : la cliente est
+                  invitée à ne rien en dire ici.
+                </p>
+              ) : (
+                <div className="flex flex-col gap-3">
+                  {form.questions.map((q, index) => (
+                    <div key={q.cle} className="rounded-[12px] bg-coffee/[0.04] p-3">
+                      <Champ label="Question">
+                        <Input value={q.libelle} onChange={(libelle) => majQuestion(q.cle, { libelle })} />
+                      </Champ>
+                      <div className="mt-2.5">
+                        <Champ label="Type de réponse">
+                          <select
+                            value={q.type}
+                            onChange={(e) => majQuestion(q.cle, { type: e.target.value as TypeQuestion })}
+                            className="w-full rounded-[10px] border border-coffee/[.18] bg-white px-3.5 py-3.5 text-sm text-coffee"
+                          >
+                            {TYPES_QUESTION.map((t) => (
+                              <option key={t} value={t}>
+                                {LIBELLES_TYPE[t]}
+                              </option>
+                            ))}
+                          </select>
+                        </Champ>
+                      </div>
+                      {estChoix(q.type) && (
+                        <div className="mt-2.5">
+                          <Champ label="Réponses possibles (une par ligne)">
+                            <textarea
+                              rows={3}
+                              value={q.choix}
+                              onChange={(e) => majQuestion(q.cle, { choix: e.target.value })}
+                              className="w-full resize-y rounded-[10px] border border-coffee/[.18] bg-white px-3.5 py-3.5 text-sm leading-[1.55] text-coffee"
+                            />
+                          </Champ>
+                        </div>
+                      )}
+                      <label className="mt-1.5 flex min-h-[44px] items-center gap-3">
+                        <input
+                          type="checkbox"
+                          checked={q.obligatoire}
+                          onChange={(e) => majQuestion(q.cle, { obligatoire: e.target.checked })}
+                          className="h-5 w-5 accent-brownred"
+                        />
+                        <span className="text-[13.5px] leading-[1.4] text-coffee">
+                          Réponse obligatoire en ligne
+                        </span>
+                      </label>
+                      <div className="mt-1.5 flex gap-2">
+                        <BoutonOrdre
+                          sens="haut"
+                          libelle={`Monter la question ${q.libelle || index + 1}`}
+                          desactive={index === 0}
+                          onClick={() => deplacerQuestion(q.cle, "haut")}
+                        />
+                        <BoutonOrdre
+                          sens="bas"
+                          libelle={`Descendre la question ${q.libelle || index + 1}`}
+                          desactive={index === form.questions.length - 1}
+                          onClick={() => deplacerQuestion(q.cle, "bas")}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => retirerQuestion(q.cle)}
+                          aria-label={`Retirer la question ${q.libelle || index + 1}`}
+                          className="min-h-[44px] rounded-full border border-brownred/35 px-4 text-[10px] font-bold tracking-[0.14em] text-brownred uppercase"
+                        >
+                          Retirer
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+              <button
+                type="button"
+                onClick={ajouterQuestion}
+                className="mt-3 min-h-[44px] rounded-full bg-coffee/[0.06] px-5 text-[10px] font-bold tracking-[0.14em] text-coffee uppercase"
+              >
+                Ajouter une question
               </button>
             </fieldset>
             <div className="md:col-span-2">
