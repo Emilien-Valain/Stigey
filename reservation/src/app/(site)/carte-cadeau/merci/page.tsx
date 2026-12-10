@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { venteEnLigneOuverte } from "@/lib/vente-en-ligne";
+import { carteDeLaSession, type StatutCarteDeLaSession } from "@/lib/carte-cadeau/carte-de-la-session";
+import TelechargementCarte from "./TelechargementCarte";
 
 export const metadata: Metadata = {
   title: "Merci — Carte cadeau Stigey",
@@ -9,9 +11,23 @@ export const metadata: Metadata = {
 };
 
 // Page de retour de Stripe Checkout (success_url). La carte n'existe qu'une
-// fois le webhook reçu (ADR-0011) : on n'affiche donc rien de la commande ici.
-export default function CarteCadeauMerciPage() {
+// fois le webhook reçu (ADR-0011) : le bouton de téléchargement attend qu'elle
+// soit créée (voir carteDeLaSession). Sans session valide, seul le texte reste.
+export default async function CarteCadeauMerciPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ session_id?: string | string[] }>;
+}) {
   if (!venteEnLigneOuverte()) notFound();
+  const { session_id } = await searchParams;
+  const sessionId = typeof session_id === "string" ? session_id : null;
+  let statut: StatutCarteDeLaSession = "indisponible";
+  try {
+    statut = (await carteDeLaSession(sessionId)).statut;
+  } catch (erreur) {
+    console.error("[carte-cadeau] page merci : carte de la session illisible", erreur);
+  }
+
   return (
     <main>
       <section className="bg-coffee px-5 pt-8 pb-6 text-center md:px-12 md:pt-11 md:pb-14 md:text-left">
@@ -33,6 +49,8 @@ export default function CarteCadeauMerciPage() {
             Pas d&apos;e-mail d&apos;ici une heure ? Pensez à regarder dans les indésirables, puis
             appelez le salon.
           </p>
+
+          <TelechargementCarte sessionId={sessionId} statutInitial={statut} />
 
           <div className="mt-7 rounded-3xl bg-white p-[22px] md:mt-9 md:p-[30px]">
             <h3 className="font-serif text-xl md:text-[22px]">Pour prendre rendez-vous</h3>

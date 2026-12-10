@@ -1,6 +1,7 @@
 "use server";
 
 import type { AchatCarteInput } from "@/lib/carte-cadeau/types";
+import { carteDeLaSession, type StatutCarteDeLaSession } from "@/lib/carte-cadeau/carte-de-la-session";
 import { getPrestation } from "@/lib/data/prestations";
 import { libelleSoin } from "@/lib/format";
 import { urlSite } from "@/lib/url-site";
@@ -189,5 +190,18 @@ export async function demarrerAchatCarteCadeau(input: AchatCarteInput): Promise<
   } catch (erreur) {
     console.error("[carte cadeau] création de la session Checkout impossible", erreur);
     return { erreur: "Le paiement n'a pas pu démarrer. Merci de réessayer dans un instant." };
+  }
+}
+
+// Page merci : la carte est-elle prête à télécharger ? Appelée toutes les
+// 2 s tant que le webhook ne l'a pas créée. Ne renvoie que le statut : le PDF
+// passe par /carte-cadeau/merci/pdf.
+export async function statutCarteDeLaSession(sessionId: string): Promise<StatutCarteDeLaSession> {
+  if (!venteEnLigneOuverte()) return "indisponible";
+  try {
+    return (await carteDeLaSession(sessionId)).statut;
+  } catch (erreur) {
+    console.error("[carte-cadeau] statut de la session indisponible", erreur);
+    return "indisponible";
   }
 }

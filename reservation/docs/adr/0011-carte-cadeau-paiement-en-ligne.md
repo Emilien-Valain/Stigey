@@ -41,6 +41,10 @@ vente en ligne vers la Boutique (Shopify).
   et la **facture Stripe** automatique (Stigey est en micro-entreprise : pied de
   facture « TVA non applicable, art. 293 B du CGI »). La praticienne reçoit un email
   à chaque vente. Une carte = un achat = un bénéficiaire.
+  L'acheteur peut aussi télécharger le PDF depuis la page merci, pendant 7 jours :
+  l'identifiant de session Stripe de l'URL de retour sert de justificatif
+  (fonction SQL `carte_de_la_session`, qui ne renvoie que ce qui est imprimé sur la
+  carte). Tant que le webhook n'a pas créé la carte, la page attend (30 s au plus).
 - **PDF généré depuis le modèle du salon** (fond fourni, valeurs écrites par-dessus :
   pour, offert par, soin, valable jusqu'au, numéro). La mention « prise de
   rendez-vous exclusivement par téléphone » fait partie du modèle.
