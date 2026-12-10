@@ -18,10 +18,14 @@ export default function ReservationFlow({
   prestations,
   joursOuverts,
   soinInitialId,
+  carteCadeau = false,
 }: {
   categories: Categorie[];
   prestations: Prestation[];
   joursOuverts: number[];
+  // Achat de carte cadeau en ligne ouvert (venteEnLigneOuverte) : affiche les
+  // invitations à offrir un soin.
+  carteCadeau?: boolean;
   // Soin présélectionné depuis une carte (?soin=<id>). Inconnu ou inactif :
   // ignoré, le tunnel démarre normalement à l'étape 1.
   soinInitialId?: string;
@@ -254,6 +258,17 @@ export default function ReservationFlow({
                 </a>{" "}
                 pour réserver votre soin offert.
               </p>
+              {carteCadeau && (
+                <p className="mt-2.5 text-[13.5px] leading-[1.6] text-clay md:text-[14.5px]">
+                  Vous souhaitez l&apos;offrir ?{" "}
+                  <Link
+                    href="/carte-cadeau"
+                    className="font-bold text-brownred underline-offset-2 transition-colors duration-200 hover:text-coffee hover:underline"
+                  >
+                    Offrez une carte cadeau →
+                  </Link>
+                </p>
+              )}
               {groupes.map(({ categorie, prestations: soins }) => (
                 <div key={categorie.id} className="mt-[22px] md:mt-[26px]">
                   {groupes.length > 1 && (
@@ -613,6 +628,21 @@ export default function ReservationFlow({
               >
                 Réserver un autre soin
               </button>
+
+              {carteCadeau && (
+                <div className="mt-[22px] rounded-3xl bg-white p-[22px] text-left md:mt-[30px] md:rounded-[24px]">
+                  <div className="font-serif text-xl md:text-[21px]">Faites plaisir à un proche</div>
+                  <p className="mt-1.5 text-[13.5px] leading-[1.6] text-clay">
+                    Offrez ce soin en carte cadeau : vous la recevez par e-mail, prête à offrir.
+                  </p>
+                  <Link
+                    href={soin.offrable ? `/carte-cadeau?prestation=${soin.id}` : "/carte-cadeau"}
+                    className="mt-3.5 inline-block rounded-full border border-coffee/25 px-7 py-3.5 text-center font-sans text-[11px] font-bold tracking-[0.14em] text-coffee uppercase transition-colors duration-200 hover:border-coffee/50 hover:bg-coffee/5"
+                  >
+                    {soin.offrable ? "Offrir ce soin" : "Offrir une carte cadeau"}
+                  </Link>
+                </div>
+              )}
             </div>
           )}
         </div>

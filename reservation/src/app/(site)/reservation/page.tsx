@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import ReservationFlow from "@/components/ReservationFlow";
 import { getCategories, getPrestations } from "@/lib/data/prestations";
 import { getJoursOuverts } from "@/lib/actions/reservations-publiques";
+import { venteEnLigneOuverte } from "@/lib/vente-en-ligne";
 
 export const metadata: Metadata = {
   title: "Réservation — Stigey",
@@ -44,6 +45,7 @@ export default async function ReservationPage({
           prestations={prestations}
           joursOuverts={joursOuverts}
           soinInitialId={typeof soin === "string" ? soin : undefined}
+          carteCadeau={venteEnLigneOuverte()}
         />
       </div>
     </main>

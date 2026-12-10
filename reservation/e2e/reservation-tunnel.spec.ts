@@ -7,6 +7,13 @@ import { expect, test } from "@playwright/test";
 test("un client peut aller du choix du soin jusqu'à la confirmation", async ({ page }) => {
   await page.goto("/reservation");
 
+  // Vente en ligne ouverte (clés Stripe factices du serveur de test) : on
+  // propose d'offrir le soin plutôt que de le réserver.
+  await expect(page.getByRole("link", { name: "Offrez une carte cadeau →" })).toHaveAttribute(
+    "href",
+    "/carte-cadeau",
+  );
+
   await page.getByRole("button", { name: /Diagnostic du cuir chevelu/ }).click();
   await expect(page.getByRole("heading", { name: "Choisissez votre créneau" })).toBeVisible();
 
@@ -44,6 +51,12 @@ test("un client peut aller du choix du soin jusqu'à la confirmation", async ({ 
 
   await page.getByRole("button", { name: "Confirmer ma réservation" }).click();
   await expect(page.getByRole("heading", { name: "C'est réservé." })).toBeInViewport();
+
+  // Après la réservation : offrir le même soin en carte cadeau.
+  await expect(page.getByRole("link", { name: "Offrir ce soin" })).toHaveAttribute(
+    "href",
+    /^\/carte-cadeau\?prestation=[0-9a-f-]{36}$/,
+  );
 
   // « Ajouter à mon agenda » : la même invitation que l'email de confirmation.
   const agenda = page.getByRole("link", { name: "Ajouter à mon agenda" });
