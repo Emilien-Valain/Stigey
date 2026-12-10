@@ -116,8 +116,8 @@ export default function AProposPage() {
               <p>Une parenthèse de soin et de détente où chaque détail est pensé pour vous.</p>
               <p>
                 Soins du cuir chevelu personnalisés, massages enveloppants et douceur de
-                l&apos;eau : choisissez votre expérience Head Spa, du soin essentiel au rituel
-                beauté complet avec coiffage.
+                l&apos;eau : choisissez votre expérience Head Spa, du soin relaxation profonde
+                au soin expérience beauté complète.
               </p>
             </div>
             <Link
