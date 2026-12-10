@@ -251,24 +251,27 @@ export default function ReservationFlow({
                 Quel soin souhaitez-vous ?
               </h2>
               <p className="mt-3 max-w-[560px] rounded-2xl bg-cottonrose/30 px-4 py-3 text-[13.5px] leading-[1.6] text-coffee md:mt-4 md:text-[14.5px]">
-                <span className="font-bold">Vous avez une carte cadeau ?</span> Appelez-moi
-                directement au{" "}
-                <a href="tel:+33665139569" className="font-bold whitespace-nowrap underline">
-                  06 65 13 95 69
-                </a>{" "}
-                pour réserver votre soin offert.
+                {carteCadeau ? (
+                  <>
+                    <span className="font-bold">Vous souhaitez l&apos;offrir ?</span>{" "}
+                    <Link
+                      href="/carte-cadeau"
+                      className="font-bold text-brownred underline underline-offset-2 transition-colors duration-200 hover:text-coffee"
+                    >
+                      Offrez une carte cadeau →
+                    </Link>
+                  </>
+                ) : (
+                  <>
+                    <span className="font-bold">Vous avez une carte cadeau ?</span> Appelez-moi
+                    directement au{" "}
+                    <a href="tel:+33665139569" className="font-bold whitespace-nowrap underline">
+                      06 65 13 95 69
+                    </a>{" "}
+                    pour réserver votre soin offert.
+                  </>
+                )}
               </p>
-              {carteCadeau && (
-                <p className="mt-2.5 text-[13.5px] leading-[1.6] text-clay md:text-[14.5px]">
-                  Vous souhaitez l&apos;offrir ?{" "}
-                  <Link
-                    href="/carte-cadeau"
-                    className="font-bold text-brownred underline-offset-2 transition-colors duration-200 hover:text-coffee hover:underline"
-                  >
-                    Offrez une carte cadeau →
-                  </Link>
-                </p>
-              )}
               {groupes.map(({ categorie, prestations: soins }) => (
                 <div key={categorie.id} className="mt-[22px] md:mt-[26px]">
                   {groupes.length > 1 && (
