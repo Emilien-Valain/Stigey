@@ -9,6 +9,7 @@ import { readFileSync } from "node:fs";
 import { createClient as creerClientSupabase, type SupabaseClient } from "@supabase/supabase-js";
 import { Client } from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { jourDeTest } from "@/lib/jour-de-test";
 
 function variableLocale(nom: string): string {
   if (process.env[nom]) return process.env[nom];
@@ -22,7 +23,7 @@ process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = variableLocale("NEXT_PUBLIC_SUPABASE
 
 const CONNECTION_STRING = "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
 const PRATICIENNE_ID = "11111111-1111-4111-8111-111111111111";
-const JOUR = "2098-04-07";
+const JOUR = jourDeTest(55);
 
 let session: SupabaseClient;
 

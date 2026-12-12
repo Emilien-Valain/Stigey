@@ -7,6 +7,7 @@
 // Base partagée : dates de 2097 réservées à ce fichier, données supprimées à la fin.
 import { Client } from "pg";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { jourDeTest } from "@/lib/jour-de-test";
 
 const CONNECTION_STRING = "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
 const PRATICIENNE_ID = "11111111-1111-4111-8111-111111111111";
@@ -225,13 +226,13 @@ describe("règles de la table reservations", () => {
 
   it("le site public reste sur Origine site et exige toujours l'email", async () => {
     const { rows } = await admin.query(
-      `select * from creer_reservation($1, $2, '2097-03-13', '10:00', 'Léa', 'lea@test.fr', null)`,
+      `select * from creer_reservation($1, $2, '${jourDeTest(61)}', '10:00', 'Léa', 'lea@test.fr', null)`,
       [prestationId, PRATICIENNE_ID],
     );
     expect(rows[0].origine).toBe("site");
     await expect(
       admin.query(
-        `select * from creer_reservation($1, $2, '2097-03-14', '10:00', 'Léa', null, '06 00 00 00 00')`,
+        `select * from creer_reservation($1, $2, '${jourDeTest(62)}', '10:00', 'Léa', null, '06 00 00 00 00')`,
         [prestationId, PRATICIENNE_ID],
       ),
     ).rejects.toThrow(/coordonnees_incompletes/);

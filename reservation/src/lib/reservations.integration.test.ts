@@ -4,11 +4,12 @@
 // passer une régression sur la contrainte d'exclusion Postgres elle-même.
 import { Client } from "pg";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { jourDeTest } from "@/lib/jour-de-test";
 
 const CONNECTION_STRING = "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
 const PRATICIENNE_ID = "11111111-1111-4111-8111-111111111111";
 const PRESTATION_ID = "00000000-0000-4000-8000-000000000001"; // Diagnostic, 60 min
-const JOUR = "2099-01-05"; // date hors seed, dédiée à ce test
+const JOUR = jourDeTest(31); // date hors seed, dédiée à ce test
 
 let client: Client;
 
@@ -146,5 +147,38 @@ describe("contrainte d'exclusion sur reservations (ADR-0001)", () => {
         [PRESTATION_ID, PRATICIENNE_ID, JOUR],
       ),
     ).rejects.toMatchObject({ code: "23P01" });
+  });
+});
+
+describe("Ouverture du calendrier", () => {
+  it("creer_reservation() refuse un jour après la fin du mois (mois en cours + N)", async () => {
+    await client.query("update reglages set ouverture_mois = 1 where id = 1");
+    const { rows } = await client.query("select fin_ouverture_calendrier() as fin");
+    const fin = rows[0].fin as Date;
+    // Dernier jour du mois suivant (heure de Paris).
+    expect(fin.getDate()).toBe(new Date(fin.getFullYear(), fin.getMonth() + 1, 0).getDate());
+
+    await expect(
+      client.query(
+        `select * from creer_reservation($1, $2, $3, '09:00', 'Alice', 'alice@test.fr', null)`,
+        [PRESTATION_ID, PRATICIENNE_ID, fin],
+      ),
+    ).resolves.toBeDefined();
+    await expect(
+      client.query(
+        `select * from creer_reservation($1, $2, $3::date + 1, '09:00', 'Alice', 'alice@test.fr', null)`,
+        [PRESTATION_ID, PRATICIENNE_ID, fin],
+      ),
+    ).rejects.toThrow(/hors_calendrier/);
+  });
+
+  it("creer_reservation_admin() n'a pas de limite", async () => {
+    await client.query("update reglages set ouverture_mois = 1 where id = 1");
+    await expect(
+      client.query(
+        `select * from creer_reservation_admin($1, null, $2, '2099-06-01', '09:00', 'Alice', null, '06 00 00 00 00')`,
+        [PRESTATION_ID, PRATICIENNE_ID],
+      ),
+    ).resolves.toBeDefined();
   });
 });

@@ -5,10 +5,11 @@
 // test local (`npm run db:test:start`), jamais de mock de la DB (ADR-0007).
 import { Client } from "pg";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { jourDeTest } from "@/lib/jour-de-test";
 
 const CONNECTION_STRING = "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
 const PRATICIENNE_ID = "11111111-1111-4111-8111-111111111111";
-const JOUR = "2099-03-03"; // date hors seed, dédiée à ce test
+const JOUR = jourDeTest(49); // date hors seed, dédiée à ce test
 
 let client: Client;
 

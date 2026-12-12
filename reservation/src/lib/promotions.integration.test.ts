@@ -10,10 +10,11 @@
 import { Client } from "pg";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { prixReduitCentimes } from "@/lib/promotion/types";
+import { jourDeTest } from "@/lib/jour-de-test";
 
 const CONNECTION_STRING = "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
 const PRATICIENNE_ID = "11111111-1111-4111-8111-111111111111";
-const JOUR_SOIN = "2098-05-12"; // date de soin hors seed, dédiée à ce fichier
+const JOUR_SOIN = jourDeTest(43); // date de soin hors seed, dédiée à ce fichier
 
 let client: Client;
 

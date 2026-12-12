@@ -143,7 +143,7 @@ test("promotion : prix barré sur le site, réservation au prix réduit, chevauc
 
   // Dernier créneau libre du premier jour qui en a : les autres specs prennent
   // le premier, on évite de se le disputer.
-  const jours = page.locator("[data-scroll] button");
+  const jours = page.locator("[data-scroll] button:enabled");
   const creneaux = page.getByRole("button", { name: /^\d{1,2}:\d{2}$/ });
   let trouve = false;
   for (let i = 0; i < (await jours.count()); i++) {

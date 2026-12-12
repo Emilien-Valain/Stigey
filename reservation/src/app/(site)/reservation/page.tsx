@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import ReservationFlow from "@/components/ReservationFlow";
 import { getCategories, getPrestations } from "@/lib/data/prestations";
-import { getJoursOuverts } from "@/lib/actions/reservations-publiques";
+import { getJoursOuverts, getOuvertureCalendrier } from "@/lib/actions/reservations-publiques";
 import { venteEnLigneOuverte } from "@/lib/vente-en-ligne";
 
 export const metadata: Metadata = {
@@ -15,10 +15,11 @@ export default async function ReservationPage({
   searchParams: Promise<{ soin?: string | string[] }>;
 }) {
   const { soin } = await searchParams;
-  const [categories, prestations, joursOuverts] = await Promise.all([
+  const [categories, prestations, joursOuverts, ouverture] = await Promise.all([
     getCategories(),
     getPrestations(),
     getJoursOuverts(),
+    getOuvertureCalendrier(),
   ]);
   return (
     <main>
@@ -44,6 +45,8 @@ export default async function ReservationPage({
           categories={categories}
           prestations={prestations}
           joursOuverts={joursOuverts}
+          ouvertureMois={ouverture.ouvertureMois}
+          joursBloques={ouverture.joursBloques}
           soinInitialId={typeof soin === "string" ? soin : undefined}
           carteCadeau={venteEnLigneOuverte()}
         />

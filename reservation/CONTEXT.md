@@ -69,6 +69,14 @@ Ses états : **Confirmée** → **Annulée**, ou (après le créneau) **Honorée
 **No-show**.
 _Avoid_: Rendez-vous, booking, RDV
 
+**Ouverture du calendrier**:
+Jusqu'où les clientes peuvent réserver en ligne, réglé par la praticienne en mois
+(1, 2, 3, 6 ou 12 ; 3 par défaut). La limite est le dernier jour du mois
+(mois en cours + N) : le 12 décembre avec 3 mois, jusqu'au 31 mars. Ne limite
+pas la praticienne dans l'admin ; baisser le réglage ne touche pas les
+Réservations déjà prises.
+_Avoid_: Horizon, fenêtre de réservation, délai max
+
 **Origine**:
 D'où vient une Réservation : `site` (le client a réservé en ligne) ou `salon`
 (la praticienne l'a saisie, y compris depuis une Carte cadeau). Sert à comparer

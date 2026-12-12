@@ -21,7 +21,7 @@ test("un client peut aller du choix du soin jusqu'à la confirmation", async ({ 
   // une indisponibilité à +10 jours : on ne peut donc pas supposer que le
   // premier jour affiché a un créneau libre. On essaie les jours dans l'ordre
   // jusqu'à en trouver un qui en a — robuste au jour/heure d'exécution.
-  const jours = page.locator("[data-scroll] button");
+  const jours = page.locator("[data-scroll] button:enabled");
   const nbJours = await jours.count();
   const creneauLibre = page.getByRole("button", { name: /^\d{1,2}:\d{2}$/ }).first();
   let trouve = false;

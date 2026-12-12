@@ -11,6 +11,7 @@ import {
 import { estDeadlock } from "@/lib/db-erreurs";
 import { dureeReservable } from "@/lib/data/durees";
 import { libelleSoin } from "@/lib/format";
+import { finOuverture, toISODate } from "@/lib/calendrier";
 import {
   QUESTIONNAIRE_A_RECHARGER,
   estErreurQuestionnaire,
@@ -81,6 +82,34 @@ export async function getJoursOuverts(): Promise<number[]> {
   return (data ?? []).map((d) => d.jour_semaine);
 }
 
+// Ouverture du calendrier (réglage de la praticienne, en mois) et jours
+// bloqués sur la journée entière d'ici là, pour griser la grille.
+export async function getOuvertureCalendrier(): Promise<{
+  ouvertureMois: number;
+  joursBloques: string[];
+}> {
+  const supabase = createPublicClient();
+  const aujourdhui = toISODate(new Date());
+  const [{ data: reglages }, { data: indispos }] = await Promise.all([
+    supabase.from("reglages").select("ouverture_mois").eq("id", 1).single(),
+    supabase
+      .from("indisponibilites")
+      .select("date_debut, date_fin")
+      .is("heure_debut", null)
+      .gte("date_fin", aujourdhui),
+  ]);
+  const ouvertureMois = reglages?.ouverture_mois ?? 3;
+  const fin = toISODate(finOuverture(ouvertureMois));
+  const joursBloques: string[] = [];
+  for (const i of indispos ?? []) {
+    const [y, m, d] = (i.date_debut as string).split("-").map(Number);
+    for (let j = new Date(y, m - 1, d); toISODate(j) <= i.date_fin && toISODate(j) <= fin; j.setDate(j.getDate() + 1)) {
+      joursBloques.push(toISODate(j));
+    }
+  }
+  return { ouvertureMois, joursBloques };
+}
+
 export type ReservationInput = {
   prestationId: string;
   // Obligatoire si la Prestation a des Variantes (contrôlé en base).
@@ -144,6 +173,13 @@ export async function creerReservation(input: ReservationInput): Promise<Reserva
     }
     if (estErreurQuestionnaire(error.message ?? "")) {
       return { ok: false, conflit: false, erreur: QUESTIONNAIRE_A_RECHARGER };
+    }
+    if (error.message?.includes("hors_calendrier")) {
+      return {
+        ok: false,
+        conflit: false,
+        erreur: "Ce jour n'est pas encore ouvert à la réservation. Choisissez une date plus proche.",
+      };
     }
     console.error("creer_reservation RPC error:", JSON.stringify(error));
     return { ok: false, conflit: false, erreur: error.message };
