@@ -15,9 +15,15 @@ Deux manques constatés sur le projet voisin (DirectLoc) et repris ici :
   `carte_id`) : le webhook sait exactement quel email a été refusé, sans
   deviner d'après l'adresse ou l'objet, et sans table des envois. Les emails
   envoyés à la praticienne n'ont pas de tags.
-- **Compte Resend partagé** avec DirectLoc : chaque webhook reçoit les refus
-  des deux sites. Celui de Stigey ignore tout email qui n'est pas parti du
-  domaine de `RESEND_FROM_EMAIL` (et DirectLoc fait de même de son côté).
+- **Compte Resend partagé** avec DirectLoc, dont le plan gratuit n'autorise
+  qu'un seul webhook : il pointe vers DirectLoc, qui transmet tels quels (corps
+  et en-têtes Svix) les refus d'emails partis de `stigey.com` à
+  `https://stigey.com/api/webhooks/resend` (`RESEND_WEBHOOK_RELAYS` côté
+  DirectLoc). Stigey vérifie donc la signature avec **le même secret** que
+  DirectLoc, et ignore par sécurité tout email qui n'est pas parti du domaine
+  de `RESEND_FROM_EMAIL`. Limite acceptée : DirectLoc en panne, Stigey ne
+  reçoit plus les refus. Avec un plan Resend payant, un webhook propre à
+  Stigey (même route) suffirait, avec son propre secret.
 - **Emails suivis** : confirmation, report, annulation, rappel, carte cadeau.
 - **Quand alerter** : une Réservation tant que le rendez-vous n'est pas passé
   (confirmée ; annulée pour l'email d'annulation) ; une Carte cadeau tant
