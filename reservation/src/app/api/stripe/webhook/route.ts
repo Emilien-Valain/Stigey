@@ -94,17 +94,45 @@ function lirePromotion(session: Stripe.Checkout.Session): {
   return { promotionId: m.promotion_id, prixInitialCentimes: prixInitial };
 }
 
-async function enregistrerEtEnvoyer(session: Stripe.Checkout.Session) {
+// Carte d'une commande prise au salon et payée par lien (ADR-0015) : soin et
+// prix figés sur la commande. Sinon, carte achetée sur le site (métadonnées
+// du formulaire). Renvoie l'id de la carte, ou null si la session n'est pas
+// une carte cadeau.
+async function enregistrerCarte(
+  session: Stripe.Checkout.Session,
+  supabase: ReturnType<typeof createServiceClient>,
+): Promise<string | null> {
+  const commandeId = session.metadata?.commande_id;
+  if (commandeId) {
+    if (!uuidValide(commandeId)) {
+      console.warn(`[stripe] session ${session.id} : commande_id invalide, ignorée`);
+      return null;
+    }
+    const { data, error } = await supabase
+      .rpc("enregistrer_carte_de_commande", {
+        p_commande_id: commandeId,
+        p_session_id: session.id,
+        p_prix_centimes: session.amount_total ?? 0,
+      })
+      .single<{ id: string; stripe_checkout_session_id: string | null }>();
+    if (error) throw error;
+    if (data.stripe_checkout_session_id !== session.id) {
+      // Commande déjà payée par une autre session : second paiement à rembourser.
+      console.error(
+        `[stripe] commande ${commandeId} payée deux fois (session ${session.id}) : rembourser ce paiement dans Stripe`,
+      );
+    }
+    return data.id;
+  }
+
   const metadonnees = lireMetadonnees(session);
   if (!metadonnees) {
     // Session payée qui ne vient pas du formulaire de carte cadeau : rien à faire.
     console.warn(`[stripe] session ${session.id} sans métadonnées de carte cadeau, ignorée`);
-    return;
+    return null;
   }
 
   const promotion = lirePromotion(session);
-  const supabase = createServiceClient();
-
   const { data: ligne, error } = await supabase
     .rpc("enregistrer_carte_payee", {
       p_session_id: session.id,
@@ -122,20 +150,27 @@ async function enregistrerEtEnvoyer(session: Stripe.Checkout.Session) {
     })
     .single<{ id: string }>();
   if (error) throw error;
+  return ligne.id;
+}
+
+async function enregistrerEtEnvoyer(session: Stripe.Checkout.Session) {
+  const supabase = createServiceClient();
+  const carteId = await enregistrerCarte(session, supabase);
+  if (!carteId) return;
 
   // Réserve l'envoi : une seule livraison obtient la ligne.
   const { data: reservee, error: erreurReservation } = await supabase
     .from("cartes_cadeaux")
     .update({ carte_envoyee_le: new Date().toISOString() })
-    .eq("id", ligne.id)
+    .eq("id", carteId)
     .is("carte_envoyee_le", null)
     .select("id");
   if (erreurReservation) throw erreurReservation;
   if (!reservee || reservee.length === 0) return; // déjà envoyée
 
   try {
-    const carte = await getCarteCadeau(ligne.id, supabase);
-    if (!carte) throw new Error(`carte ${ligne.id} introuvable`);
+    const carte = await getCarteCadeau(carteId, supabase);
+    if (!carte) throw new Error(`carte ${carteId} introuvable`);
     const pdf = await genererPdfCarte(carte);
     // Best-effort : ces deux fonctions loggent leurs erreurs sans les lever.
     const envoi = await envoyerCarteCadeau(carte, pdf);
@@ -143,11 +178,11 @@ async function enregistrerEtEnvoyer(session: Stripe.Checkout.Session) {
     // La carte n'est pas partie : l'admin doit le voir (« jamais envoyée ») pour
     // la renvoyer. La vente reste valable, Stripe n'a rien à relivrer.
     if (envoi !== "envoye") {
-      await supabase.from("cartes_cadeaux").update({ carte_envoyee_le: null }).eq("id", ligne.id);
+      await supabase.from("cartes_cadeaux").update({ carte_envoyee_le: null }).eq("id", carteId);
     }
   } catch (erreur) {
     // Rien n'est parti : on libère la réservation pour que la relivraison réessaie.
-    await supabase.from("cartes_cadeaux").update({ carte_envoyee_le: null }).eq("id", ligne.id);
+    await supabase.from("cartes_cadeaux").update({ carte_envoyee_le: null }).eq("id", carteId);
     throw erreur;
   }
 }

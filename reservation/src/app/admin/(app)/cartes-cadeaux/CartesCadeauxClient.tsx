@@ -8,6 +8,8 @@ import {
   type AlerteEmailUI,
 } from "@/components/admin/EmailNonDelivre";
 import ChoixCreneau from "@/components/admin/ChoixCreneau";
+import CommandesEnAttente, { CopierLien, type CommandeItem } from "./CommandesEnAttente";
+import { envoyerLienPaiementCarte, type StatutLien } from "@/lib/actions/commandes-cartes-admin";
 import {
   creerReservationDepuisCarte,
   listerCreneauxPourCarte,
@@ -36,6 +38,8 @@ export type CarteItem = {
   finValidite: string; // « 6 juin 2027 »
   venduLe: string;
   origine: OrigineCarte;
+  // Payée par le lien envoyé depuis l'admin (ADR-0015).
+  parLien: boolean;
   etat: EtatCarte;
   envoyeeLe: string; // « 6 décembre 2026 à 14:32 », "" si jamais partie par email
   // Questionnaire actuel du soin de la carte (ADR-0014), facultatif ici.
@@ -112,14 +116,20 @@ const CHAMP_SAISIE =
 export default function CartesCadeauxClient({
   cartes,
   soins,
+  commandes,
+  paiementEnLigne,
 }: {
   cartes: CarteItem[];
   soins: SoinOffrable[];
+  commandes: CommandeItem[];
+  // Stripe configuré : la vente peut se payer par lien (ADR-0015).
+  paiementEnLigne: boolean;
 }) {
   const [filtre, setFiltre] = useState<EtatCarte | "toutes">("toutes");
   const [recherche, setRecherche] = useState("");
   const [detailId, setDetailId] = useState<string | null>(null);
   const [vente, setVente] = useState(false);
+  const [commandeId, setCommandeId] = useState<string | null>(null);
 
   const liste = useMemo(() => {
     const q = normaliser(recherche);
@@ -154,11 +164,18 @@ export default function CartesCadeauxClient({
       </div>
 
       <CompteurEmailsNonDelivres
-        elements={cartes
-          .filter((c) => c.emailsNonDelivres.length > 0)
-          .map((c) => ({ id: c.id, nom: `${c.acheteur} · ${c.numero}` }))}
-        onOuvrir={setDetailId}
+        elements={[
+          ...commandes
+            .filter((c) => c.emailsNonDelivres.length > 0)
+            .map((c) => ({ id: c.id, nom: `${c.acheteur} · lien de paiement` })),
+          ...cartes
+            .filter((c) => c.emailsNonDelivres.length > 0)
+            .map((c) => ({ id: c.id, nom: `${c.acheteur} · ${c.numero}` })),
+        ]}
+        onOuvrir={(id) => (commandes.some((c) => c.id === id) ? setCommandeId(id) : setDetailId(id))}
       />
+
+      <CommandesEnAttente commandes={commandes} ouverte={commandeId} onOuvrir={setCommandeId} />
 
       <div className="mt-5 flex flex-col gap-3 md:flex-row md:items-center">
         <label className="md:w-[320px]">
@@ -277,7 +294,7 @@ export default function CartesCadeauxClient({
       )}
 
       {detail && <DetailModal key={detail.id} carte={detail} onClose={() => setDetailId(null)} />}
-      {vente && <VenteModal soins={soins} onClose={() => setVente(false)} />}
+      {vente && <VenteModal soins={soins} paiementEnLigne={paiementEnLigne} onClose={() => setVente(false)} />}
     </div>
   );
 }
@@ -384,7 +401,7 @@ function DetailModal({ carte, onClose }: { carte: CarteItem; onClose: () => void
             <Ligne label="Valable jusqu'au" valeur={carte.finValidite} />
             <Ligne
               label="Vendue"
-              valeur={`${carte.origine === "en_ligne" ? "En ligne" : "Au salon"}, le ${carte.venduLe}`}
+              valeur={`${carte.parLien ? "Par lien de paiement" : carte.origine === "en_ligne" ? "En ligne" : "Au salon"}, le ${carte.venduLe}`}
               last
             />
           </div>
@@ -700,7 +717,19 @@ function lendemain(iso: string): string {
   return d.toISOString().slice(0, 10);
 }
 
-function VenteModal({ soins, onClose }: { soins: SoinOffrable[]; onClose: () => void }) {
+function VenteModal({
+  soins,
+  paiementEnLigne,
+  onClose,
+}: {
+  soins: SoinOffrable[];
+  paiementEnLigne: boolean;
+  onClose: () => void;
+}) {
+  // « Au salon » : carte créée tout de suite. « En ligne » : lien de paiement
+  // envoyé, la carte naît au paiement (ADR-0015).
+  const [paiement, setPaiement] = useState<"salon" | "en_ligne">("salon");
+  const [lienEnvoye, setLienEnvoye] = useState<{ lien: string; email: StatutLien } | null>(null);
   const [prestationId, setPrestationId] = useState("");
   const [varianteId, setVarianteId] = useState("");
   const [acheteurNom, setAcheteurNom] = useState("");
@@ -720,7 +749,7 @@ function VenteModal({ soins, onClose }: { soins: SoinOffrable[]; onClose: () => 
     e.preventDefault();
     setEnvoi(true);
     setErreur("");
-    const resultat = await vendreCarteAuSalon({
+    const saisie = {
       prestationId,
       varianteId: soin && soin.variantes.length > 0 ? varianteId || null : null,
       acheteurNom,
@@ -728,7 +757,15 @@ function VenteModal({ soins, onClose }: { soins: SoinOffrable[]; onClose: () => 
       acheteurTelephone: acheteurTelephone || null,
       beneficiaireNom,
       offertPar: offertPar ?? acheteurNom,
-    });
+    };
+    if (paiement === "en_ligne") {
+      const commande = await envoyerLienPaiementCarte(saisie);
+      setEnvoi(false);
+      if (commande.error || !commande.lien) setErreur(commande.error ?? "La commande n'a pas pu être enregistrée.");
+      else setLienEnvoye({ lien: commande.lien, email: commande.email ?? "echec" });
+      return;
+    }
+    const resultat = await vendreCarteAuSalon(saisie);
     setEnvoi(false);
     if (resultat.error || !resultat.carteId || !resultat.numero) {
       setErreur(resultat.error ?? "La vente n'a pas pu être enregistrée.");
@@ -746,6 +783,38 @@ function VenteModal({ soins, onClose }: { soins: SoinOffrable[]; onClose: () => 
     setEnvoi(false);
     if (resultat.error) setErreur(resultat.error);
     else setStatut("envoye");
+  }
+
+  if (lienEnvoye) {
+    return (
+      <Modal onClose={onClose} maxWidth="460px">
+        <div className="font-sans text-[9.5px] font-bold tracking-[0.2em] text-taupe uppercase">
+          Paiement en ligne
+        </div>
+        <div className="mt-1.5 font-serif text-[25px]">Commande enregistrée</div>
+        <p className="mt-2.5 text-[13.5px] leading-[1.6] text-clay">
+          La carte sera créée et envoyée en PDF dès le paiement. Le lien est valable 30 jours ; la
+          commande apparaît dans « En attente de paiement ».
+        </p>
+        {lienEnvoye.email === "envoye" ? (
+          <div role="status" className="mt-3 rounded-[10px] bg-sunflower/40 px-3.5 py-2.5 text-[12.5px] text-coffee">
+            ✓ Lien de paiement envoyé à <b>{acheteurEmail.trim()}</b>.
+          </div>
+        ) : (
+          <div role="alert" className="mt-3 rounded-[10px] bg-brownred/10 px-3.5 py-2.5 text-[12.5px] text-brownred">
+            {lienEnvoye.email === "echec"
+              ? `L'email à ${acheteurEmail.trim()} n'est pas parti. Copiez le lien pour l'envoyer autrement, ou renvoyez-le depuis « En attente de paiement ».`
+              : "L'envoi d'emails n'est pas configuré sur ce site : copiez le lien pour l'envoyer autrement."}
+          </div>
+        )}
+        <div className="mt-5 flex flex-wrap gap-2">
+          <CopierLien lien={lienEnvoye.lien} className={BOUTON_PRINCIPAL} />
+          <button type="button" onClick={onClose} className={`${BOUTON_SECONDAIRE} flex-1`}>
+            Fermer
+          </button>
+        </div>
+      </Modal>
+    );
   }
 
   if (vendue) {
@@ -798,10 +867,50 @@ function VenteModal({ soins, onClose }: { soins: SoinOffrable[]; onClose: () => 
       </div>
       <div className="mt-1.5 font-serif text-2xl">Vendre une carte cadeau</div>
       <p className="mt-1.5 text-[12.5px] leading-[1.55] text-clay">
-        Réglée sur place (TPE, espèces) : prix du soin ce jour, promotion en cours comprise, valable 6 mois.
+        Prix du soin ce jour, promotion en cours comprise, valable 6 mois.
       </p>
 
       <form onSubmit={vendre} className="mt-5 flex flex-col gap-3.5">
+        <fieldset>
+          <legend className="mb-1.5 block font-sans text-[9px] font-bold tracking-[0.18em] text-clay uppercase">
+            Paiement
+          </legend>
+          <div className="flex flex-col gap-2 md:flex-row">
+            <label className="flex flex-1 cursor-pointer items-start gap-2.5 rounded-[10px] border border-coffee/[.18] bg-white px-3.5 py-3 text-[13px]">
+              <input
+                type="radio"
+                name="paiement"
+                checked={paiement === "salon"}
+                onChange={() => setPaiement("salon")}
+                className="mt-0.5 accent-brownred"
+              />
+              <span>
+                <b>Au salon</b>
+                <span className="block text-[11.5px] text-clay">TPE, espèces : carte créée tout de suite</span>
+              </span>
+            </label>
+            <label
+              className={`flex flex-1 items-start gap-2.5 rounded-[10px] border border-coffee/[.18] bg-white px-3.5 py-3 text-[13px] ${paiementEnLigne ? "cursor-pointer" : "opacity-60"}`}
+            >
+              <input
+                type="radio"
+                name="paiement"
+                disabled={!paiementEnLigne}
+                checked={paiement === "en_ligne"}
+                onChange={() => setPaiement("en_ligne")}
+                className="mt-0.5 accent-brownred"
+              />
+              <span>
+                <b>En ligne</b>
+                <span className="block text-[11.5px] text-clay">
+                  {paiementEnLigne
+                    ? "Lien de paiement par email : carte créée au paiement"
+                    : "Indisponible : paiement en ligne non configuré"}
+                </span>
+              </span>
+            </label>
+          </div>
+        </fieldset>
         <Champ label="Soin">
           <select
             required
@@ -846,9 +955,16 @@ function VenteModal({ soins, onClose }: { soins: SoinOffrable[]; onClose: () => 
           />
         </Champ>
         <div className="grid gap-3.5 md:grid-cols-2">
-          <Champ label="Email (facultatif : la carte y est envoyée)">
+          <Champ
+            label={
+              paiement === "en_ligne"
+                ? "Email (le lien de paiement y est envoyé)"
+                : "Email (facultatif : la carte y est envoyée)"
+            }
+          >
             <input
               type="email"
+              required={paiement === "en_ligne"}
               value={acheteurEmail}
               onChange={(e) => setAcheteurEmail(e.target.value)}
               className={CHAMP_SAISIE}
@@ -884,7 +1000,11 @@ function VenteModal({ soins, onClose }: { soins: SoinOffrable[]; onClose: () => 
 
         <div className="mt-1.5 flex gap-2.5">
           <button type="submit" disabled={envoi} className={BOUTON_PRINCIPAL}>
-            {envoi ? "Enregistrement…" : "Enregistrer la vente"}
+            {envoi
+              ? "Enregistrement…"
+              : paiement === "en_ligne"
+                ? "Envoyer le lien de paiement"
+                : "Enregistrer la vente"}
           </button>
           <button type="button" onClick={onClose} className={BOUTON_SECONDAIRE}>
             Annuler

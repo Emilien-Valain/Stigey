@@ -4,7 +4,11 @@ import { dateLongue } from "@/lib/carte-cadeau/pdf";
 import { prixDuJourLabel, prixFigeLabel } from "@/lib/promotion/libelle";
 import type { EtatCarte } from "@/lib/carte-cadeau/types";
 import { getEmailsNonDelivres } from "@/lib/data/emails-non-delivres";
-import { rebondCarteActionnable } from "@/lib/emails-non-delivres/regles";
+import { getCommandesCartes, urlLienPaiement } from "@/lib/data/commandes-cartes";
+import { rebondCarteActionnable, rebondCommandeActionnable } from "@/lib/emails-non-delivres/regles";
+import { prixLabel } from "@/lib/format";
+import { venteEnLigneOuverte } from "@/lib/vente-en-ligne";
+import type { CommandeItem } from "./CommandesEnAttente";
 import { versAlerteUI } from "@/lib/emails-non-delivres/admin";
 import CartesCadeauxClient, { type CarteItem, type SoinOffrable } from "./CartesCadeauxClient";
 
@@ -21,12 +25,22 @@ const DATE_ENVOI = new Intl.DateTimeFormat("fr-FR", {
   minute: "2-digit",
 });
 
+const DATE_JOUR = new Intl.DateTimeFormat("fr-FR", {
+  timeZone: "Europe/Paris",
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+});
+
 export default async function CartesCadeauxPage() {
-  const [cartes, prestations, emails] = await Promise.all([
+  const [cartes, prestations, emails, commandesToutes] = await Promise.all([
     getCartesCadeaux(),
     getPrestations(),
     getEmailsNonDelivres(),
+    getCommandesCartes(),
   ]);
+  // Cartes payées par un lien envoyé depuis l'admin (ADR-0015).
+  const parLien = new Set(commandesToutes.map((c) => c.carteId).filter(Boolean));
 
   const items: CarteItem[] = [...cartes]
     .sort((a, b) => RANG[a.etat] - RANG[b.etat])
@@ -44,6 +58,7 @@ export default async function CartesCadeauxPage() {
       finValidite: dateLongue(c.valableJusquAu),
       venduLe: dateLongue(c.createdAt.slice(0, 10)),
       origine: c.origine,
+      parLien: parLien.has(c.id),
       etat: c.etat,
       envoyeeLe: c.envoyeeLe ? DATE_ENVOI.format(new Date(c.envoyeeLe)) : "",
       questions: prestations.find((p) => p.id === c.prestationId)?.questions ?? [],
@@ -51,6 +66,25 @@ export default async function CartesCadeauxPage() {
       emailsNonDelivres: rebondCarteActionnable(c)
         ? emails.filter((e) => e.carteId === c.id).map(versAlerteUI)
         : [],
+    }));
+
+  // En attente de paiement (expirées comprises : « Renvoyer » les prolonge).
+  const commandes: CommandeItem[] = commandesToutes
+    .filter(rebondCommandeActionnable)
+    .map((c) => ({
+      id: c.id,
+      soin: c.soinNom,
+      prix: prixLabel(c.prixCentimes),
+      beneficiaire: c.beneficiaireNom,
+      offertPar: c.offertPar,
+      acheteur: c.acheteurNom,
+      acheteurEmail: c.acheteurEmail,
+      acheteurTelephone: c.acheteurTelephone ?? "",
+      expiree: c.etat === "expiree",
+      expireLe: DATE_JOUR.format(new Date(c.expireLe)),
+      lienEnvoyeLe: c.lienEnvoyeLe ? DATE_ENVOI.format(new Date(c.lienEnvoyeLe)) : "",
+      lien: urlLienPaiement(c.jeton),
+      emailsNonDelivres: emails.filter((e) => e.commandeId === c.id).map(versAlerteUI),
     }));
 
   // Vente au salon au prix du jour : celui que creer_carte_salon appliquera.
@@ -71,5 +105,12 @@ export default async function CartesCadeauxPage() {
       };
     });
 
-  return <CartesCadeauxClient cartes={items} soins={soins} />;
+  return (
+    <CartesCadeauxClient
+      cartes={items}
+      soins={soins}
+      commandes={commandes}
+      paiementEnLigne={venteEnLigneOuverte()}
+    />
+  );
 }

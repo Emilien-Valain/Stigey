@@ -3,6 +3,8 @@
 import type { AchatCarteInput } from "@/lib/carte-cadeau/types";
 import { carteDeLaSession, type StatutCarteDeLaSession } from "@/lib/carte-cadeau/carte-de-la-session";
 import { getPrestation } from "@/lib/data/prestations";
+import { getCommandeParJeton } from "@/lib/data/commandes-cartes";
+import { createServiceClient } from "@/lib/supabase/service";
 import { libelleSoin } from "@/lib/format";
 import { urlSite } from "@/lib/url-site";
 import { getStripe, type MetadonneesCarte } from "@/lib/stripe";
@@ -203,5 +205,70 @@ export async function statutCarteDeLaSession(sessionId: string): Promise<StatutC
   } catch (erreur) {
     console.error("[carte-cadeau] statut de la session indisponible", erreur);
     return "indisponible";
+  }
+}
+
+// Lien de paiement d'une carte commandée au salon (ADR-0015) : ouvre la page
+// Stripe Checkout de la commande, au prix figé à la commande. Le jeton du lien
+// est le seul justificatif. Une session encore ouverte est réutilisée (pas de
+// double paiement depuis deux onglets). La carte naît au webhook.
+export async function payerCommandeCarte(jeton: unknown, cgvAcceptees: unknown): Promise<Resultat> {
+  if (!venteEnLigneOuverte()) {
+    return { erreur: "Le paiement en ligne n'est pas disponible. Appelez le salon." };
+  }
+  if (typeof jeton !== "string") return { erreur: "Ce lien de paiement n'est pas valable." };
+  if (cgvAcceptees !== true) {
+    return { erreur: "Merci d'accepter les conditions générales de vente des cartes cadeaux." };
+  }
+
+  try {
+    const commande = await getCommandeParJeton(jeton);
+    if (!commande) return { erreur: "Ce lien de paiement n'est pas valable." };
+    if (commande.etat === "payee") return { erreur: "Cette carte cadeau est déjà payée." };
+    if (commande.etat !== "en_attente") {
+      return { erreur: "Ce lien de paiement n'est plus valable. Appelez le salon." };
+    }
+
+    const stripe = getStripe();
+    if (commande.stripeSessionId) {
+      const ouverte = await stripe.checkout.sessions.retrieve(commande.stripeSessionId);
+      if (ouverte.status === "open" && ouverte.url) return { url: ouverte.url };
+    }
+
+    const site = urlSite();
+    const session = await stripe.checkout.sessions.create({
+      mode: "payment",
+      locale: "fr",
+      customer_email: commande.acheteurEmail,
+      line_items: [
+        {
+          quantity: 1,
+          price_data: {
+            currency: "eur",
+            unit_amount: commande.prixCentimes,
+            product_data: { name: `Carte cadeau – ${commande.soinNom}` },
+          },
+        },
+      ],
+      invoice_creation: {
+        enabled: true,
+        invoice_data: { footer: "TVA non applicable, art. 293 B du CGI" },
+      },
+      metadata: { commande_id: commande.id },
+      integration_identifier: INTEGRATION,
+      success_url: `${site}/carte-cadeau/merci?session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${site}/carte-cadeau/payer/${commande.jeton}`,
+    });
+    if (!session.url) throw new Error("Session Checkout sans URL.");
+
+    const { error } = await createServiceClient()
+      .from("commandes_cartes")
+      .update({ stripe_checkout_session_id: session.id })
+      .eq("id", commande.id);
+    if (error) console.error("[carte cadeau] session de la commande non notée", error);
+    return { url: session.url };
+  } catch (erreur) {
+    console.error("[carte cadeau] paiement de la commande impossible", erreur);
+    return { erreur: "Le paiement n'a pas pu démarrer. Merci de réessayer dans un instant." };
   }
 }

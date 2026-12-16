@@ -6,8 +6,10 @@ import { envoyerAlerteEmailNonDelivre } from "@/lib/notify/alerte-email-non-deli
 import { domaineExpedition, praticienneEmail } from "@/lib/notify/resend";
 import {
   estTypeEmailCarte,
+  estTypeEmailCommande,
   estTypeEmailReservation,
   rebondCarteActionnable,
+  rebondCommandeActionnable,
   rebondReservationActionnable,
 } from "./regles";
 import { domaineDe, type Rebond } from "./webhook";
@@ -32,7 +34,7 @@ export async function traiterRebond(rebond: Rebond, supabase: SupabaseClient): P
     return "praticienne";
   }
   const base = { adresse, sujet: rebond.sujet, raison: rebond.raison, temporaire: rebond.temporaire };
-  const { type, reservation_id: reservationId, carte_id: carteId } = rebond.tags;
+  const { type, reservation_id: reservationId, carte_id: carteId, commande_id: commandeId } = rebond.tags;
 
   if (estTypeEmailReservation(type) && uuidValide(reservationId)) {
     const { data: resa, error } = await supabase
@@ -43,7 +45,7 @@ export async function traiterRebond(rebond: Rebond, supabase: SupabaseClient): P
     if (error) throw error;
     if (resa) {
       if (!rebondReservationActionnable(type, resa, aujourdhuiAParis())) return "non_actionnable";
-      await noter(supabase, { type, reservationId, carteId: null, ...base });
+      await noter(supabase, { type, reservationId, carteId: null, commandeId: null, ...base });
       await envoyerAlerteEmailNonDelivre({
         type,
         ...base,
@@ -71,12 +73,32 @@ export async function traiterRebond(rebond: Rebond, supabase: SupabaseClient): P
     if (error) throw error;
     if (carte) {
       if (!rebondCarteActionnable(carte)) return "non_actionnable";
-      await noter(supabase, { type, reservationId: null, carteId, ...base });
+      await noter(supabase, { type, reservationId: null, carteId, commandeId: null, ...base });
       await envoyerAlerteEmailNonDelivre({
         type,
         ...base,
         client: { nom: carte.acheteur_nom, telephone: carte.acheteur_telephone },
         contexte: { genre: "carte", numero: carte.numero, soin: carte.soin_nom },
+      });
+      return "alerte";
+    }
+  }
+
+  if (estTypeEmailCommande(type) && uuidValide(commandeId)) {
+    const { data: commande, error } = await supabase
+      .from("commandes_cartes_etat")
+      .select("id, soin_nom, acheteur_nom, acheteur_telephone, etat")
+      .eq("id", commandeId)
+      .maybeSingle();
+    if (error) throw error;
+    if (commande) {
+      if (!rebondCommandeActionnable(commande)) return "non_actionnable";
+      await noter(supabase, { type, reservationId: null, carteId: null, commandeId, ...base });
+      await envoyerAlerteEmailNonDelivre({
+        type,
+        ...base,
+        client: { nom: commande.acheteur_nom, telephone: commande.acheteur_telephone },
+        contexte: { genre: "commande", soin: commande.soin_nom },
       });
       return "alerte";
     }
@@ -92,6 +114,7 @@ async function noter(
     type: string;
     reservationId: string | null;
     carteId: string | null;
+    commandeId: string | null;
     adresse: string;
     sujet: string;
     raison: string;
@@ -102,6 +125,7 @@ async function noter(
     p_type: r.type,
     p_reservation_id: r.reservationId,
     p_carte_id: r.carteId,
+    p_commande_id: r.commandeId,
     p_adresse: r.adresse,
     p_sujet: r.sujet,
     p_raison: r.raison || null,

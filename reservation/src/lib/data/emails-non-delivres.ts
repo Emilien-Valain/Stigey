@@ -11,6 +11,7 @@ export type EmailNonDelivre = {
   type: TypeEmail;
   reservationId: string | null;
   carteId: string | null;
+  commandeId: string | null;
   adresse: string;
   sujet: string;
   raison: string | null;
@@ -23,6 +24,7 @@ type Ligne = {
   type: TypeEmail;
   reservation_id: string | null;
   carte_id: string | null;
+  commande_id: string | null;
   adresse: string;
   sujet: string;
   raison: string | null;
@@ -34,7 +36,7 @@ export async function getEmailsNonDelivres(supabase?: SupabaseClient): Promise<E
   const client = supabase ?? (await createClient());
   const { data, error } = await client
     .from("emails_non_delivres")
-    .select("id, type, reservation_id, carte_id, adresse, sujet, raison, temporaire, survenu_le")
+    .select("id, type, reservation_id, carte_id, commande_id, adresse, sujet, raison, temporaire, survenu_le")
     .order("survenu_le", { ascending: false });
   if (error) throw error;
   return (data as Ligne[]).map((l) => ({
@@ -42,6 +44,7 @@ export async function getEmailsNonDelivres(supabase?: SupabaseClient): Promise<E
     type: l.type,
     reservationId: l.reservation_id,
     carteId: l.carte_id,
+    commandeId: l.commande_id,
     adresse: l.adresse,
     sujet: l.sujet,
     raison: l.raison,

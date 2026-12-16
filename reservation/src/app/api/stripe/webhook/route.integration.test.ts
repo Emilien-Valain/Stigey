@@ -54,6 +54,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  await db.query(`delete from commandes_cartes where prestation_id = $1`, [prestationId]);
   await db.query(`delete from cartes_cadeaux where prestation_id = $1`, [prestationId]);
   await db.query(
     `delete from promotions where id in (select promotion_id from promotions_prestations where prestation_id = $1)`,
@@ -255,5 +256,92 @@ describe("POST /api/stripe/webhook", () => {
       expect(carte.prix_initial_centimes).toBeNull();
       expect(carte.promotion_id).toBeNull();
     });
+  });
+});
+
+// ADR-0015 : carte commandée au salon, payée par le lien de paiement.
+describe("POST /api/stripe/webhook : commande payée par lien", () => {
+  async function creerCommande(): Promise<string> {
+    const { rows } = await db.query(
+      `insert into commandes_cartes (jeton, prestation_id, soin_nom, duree_minutes, prix_centimes,
+         acheteur_nom, acheteur_email, acheteur_telephone, beneficiaire_nom, offert_par)
+       values ($1, $2, 'Soin figé à la commande', 45, 4800, 'Nora Benali', 'nora@test.fr', '0612345678', 'Yasmine', 'Nora')
+       returning id`,
+      [randomUUID().replaceAll("-", ""), prestationId],
+    );
+    return rows[0].id;
+  }
+
+  function evenementCommande(sessionId: string, commandeId: string) {
+    return JSON.stringify({
+      id: `evt_${randomUUID()}`,
+      object: "event",
+      type: "checkout.session.completed",
+      data: {
+        object: {
+          id: sessionId,
+          object: "checkout.session",
+          payment_status: "paid",
+          amount_total: 4800,
+          metadata: { commande_id: commandeId },
+        },
+      },
+    });
+  }
+
+  it("crée la carte avec le soin figé sur la commande, la lie à la commande et l'envoie une fois", async () => {
+    const commandeId = await creerCommande();
+    const sessionId = `cs_test_${randomUUID()}`;
+    expect((await POST(requete(evenementCommande(sessionId, commandeId)))).status).toBe(200);
+    // Relivraison : rien de plus.
+    expect((await POST(requete(evenementCommande(sessionId, commandeId)))).status).toBe(200);
+
+    const { rows } = await db.query(
+      `select c.soin_nom, c.duree_minutes, c.prix_centimes, c.origine, c.acheteur_email, c.beneficiaire_nom,
+              c.valable_jusqu_au = ((now() at time zone 'Europe/Paris')::date + interval '6 months')::date as six_mois,
+              k.etat
+       from cartes_cadeaux c join commandes_cartes_etat k on k.carte_id = c.id
+       where k.id = $1`,
+      [commandeId],
+    );
+    expect(rows).toEqual([
+      {
+        soin_nom: "Soin figé à la commande",
+        duree_minutes: 45,
+        prix_centimes: 4800,
+        origine: "en_ligne",
+        acheteur_email: "nora@test.fr",
+        beneficiaire_nom: "Yasmine",
+        six_mois: true,
+        etat: "payee",
+      },
+    ]);
+    expect(envoyerCarteCadeau).toHaveBeenCalledTimes(1);
+    expect(envoyerNotificationCarteVendue).toHaveBeenCalledTimes(1);
+  });
+
+  it("second paiement de la même commande : pas de seconde carte, pas de second envoi", async () => {
+    const commandeId = await creerCommande();
+    await POST(requete(evenementCommande(`cs_test_${randomUUID()}`, commandeId)));
+    vi.mocked(envoyerCarteCadeau).mockClear();
+    const erreurs = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    expect((await POST(requete(evenementCommande(`cs_test_${randomUUID()}`, commandeId)))).status).toBe(200);
+    const { rowCount } = await db.query(
+      `select 1 from cartes_cadeaux c join commandes_cartes k on k.carte_id = c.id where k.id = $1`,
+      [commandeId],
+    );
+    expect(rowCount).toBe(1);
+    expect(envoyerCarteCadeau).not.toHaveBeenCalled();
+    expect(erreurs).toHaveBeenCalledWith(expect.stringContaining("payée deux fois"));
+    erreurs.mockRestore();
+  });
+
+  it("commande annulée entre-temps : le paiement est honoré quand même", async () => {
+    const commandeId = await creerCommande();
+    await db.query(`update commandes_cartes set annulee = true where id = $1`, [commandeId]);
+    expect((await POST(requete(evenementCommande(`cs_test_${randomUUID()}`, commandeId)))).status).toBe(200);
+    const { rows } = await db.query(`select etat from commandes_cartes_etat where id = $1`, [commandeId]);
+    expect(rows[0].etat).toBe("payee");
   });
 });

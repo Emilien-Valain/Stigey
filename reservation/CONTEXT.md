@@ -135,12 +135,20 @@ _Avoid_: Arrhes, dépôt, caution
 **Carte cadeau**:
 Un soin offert : une Prestation (et sa Variante) payée d'avance par un acheteur
 pour un bénéficiaire, au nom et au prix figés à l'achat. Achetée en ligne (seul
-paiement en ligne du contexte) ou vendue au salon. Identifiée par un numéro unique,
+paiement en ligne du contexte), vendue au salon, ou commandée au salon et payée
+par **Lien de paiement**. Identifiée par un numéro unique,
 valable 6 mois (prolongeable). Le bénéficiaire appelle le salon ; la praticienne
 crée la Réservation depuis la carte. Ses états : **Valide** → **Utilisée** /
 **Remboursée** ; **Expirée** est calculé à partir de la date. Une Annulation de la
 Réservation remet la carte à Valide ; un No-show la consomme. Voir ADR-0011.
 _Avoid_: Bon cadeau (sauf sur le PDF imprimé), chèque cadeau, avoir, crédit
+
+**Lien de paiement**:
+Lien envoyé par email à l'acheteur d'une Carte cadeau commandée au salon, pour la
+payer en ligne. Valable 30 jours, au prix figé à la commande. Tant qu'il n'est
+pas payé, seule une commande existe : la carte (numéro, PDF) naît au paiement.
+Voir ADR-0015.
+_Avoid_: Lien Stripe, facture, acompte
 
 **Email non délivré**:
 Email envoyé à un client et refusé par sa messagerie (adresse inexistante,

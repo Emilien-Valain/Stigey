@@ -47,6 +47,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  await db.query(`delete from commandes_cartes where prestation_id = $1`, [prestationId]);
   await db.query(`delete from reservations where prestation_id = $1`, [prestationId]);
   await db.query(`delete from cartes_cadeaux where prestation_id = $1`, [prestationId]);
   await db.query(`delete from prestations where id = $1`, [prestationId]);
@@ -118,7 +119,7 @@ async function poster(corps: string, options?: { secret?: string }) {
   return { statut: res.status, message: ((await res.json()) as { message: string }).message };
 }
 
-async function lignes(colonne: "reservation_id" | "carte_id", id: string) {
+async function lignes(colonne: "reservation_id" | "carte_id" | "commande_id", id: string) {
   const { rows } = await db.query(
     `select type, adresse, temporaire, raison from emails_non_delivres where ${colonne} = $1`,
     [id],
@@ -178,6 +179,29 @@ describe("webhook Resend : emails non délivrés", () => {
       "non_actionnable",
     );
     expect(await lignes("carte_id", expiree)).toEqual([]);
+  });
+
+  it("lien de paiement d'une commande en attente : enregistré ; commande annulée : ignoré", async () => {
+    const creer = async (annulee: boolean) =>
+      (
+        await db.query(
+          `insert into commandes_cartes (jeton, prestation_id, soin_nom, duree_minutes, prix_centimes,
+             acheteur_nom, acheteur_email, beneficiaire_nom, offert_par, annulee)
+           values ($1, $2, 'Head spa rebonds', 60, 6500, 'Nora', 'nora@mail.fr', 'Yasmine', 'Nora', $3)
+           returning id`,
+          [`${randomUUID()}${randomUUID()}`.replaceAll("-", ""), prestationId, annulee],
+        )
+      ).rows[0].id as string;
+    const enAttente = await creer(false);
+    const annulee = await creer(true);
+    const tags = (id: string) => ({ type: "lien_paiement", commande_id: id });
+
+    expect((await poster(rebond({ to: "nora@mail.fr", tags: tags(enAttente) }))).message).toBe("alerte");
+    expect(await lignes("commande_id", enAttente)).toHaveLength(1);
+    expect(envoyerAlerteEmailNonDelivre).toHaveBeenCalledWith(
+      expect.objectContaining({ type: "lien_paiement", contexte: { genre: "commande", soin: "Head spa rebonds" } }),
+    );
+    expect((await poster(rebond({ to: "nora@mail.fr", tags: tags(annulee) }))).message).toBe("non_actionnable");
   });
 
   it("email d'un autre domaine du compte Resend : ignoré", async () => {

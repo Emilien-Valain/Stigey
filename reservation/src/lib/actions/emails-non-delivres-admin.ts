@@ -14,10 +14,12 @@ import {
 } from "@/lib/notify/reservation-emails";
 import {
   estTypeEmailCarte,
+  estTypeEmailCommande,
   estTypeEmailReservation,
   rebondReservationActionnable,
 } from "@/lib/emails-non-delivres/regles";
 import { renvoyerEmailCarte } from "./cartes-cadeaux-admin";
+import { renvoyerLienPaiement } from "./commandes-cartes-admin";
 import { NON_CONNECTEE, type ResultatAction } from "./resultat";
 
 // Emails non délivrés (ADR-0015) : « Corriger l'email et renvoyer » et
@@ -59,7 +61,7 @@ export async function renvoyerEmailNonDelivre(id: unknown, email: unknown): Prom
 
   const { data: ligne, error } = await supabase
     .from("emails_non_delivres")
-    .select("id, type, reservation_id, carte_id")
+    .select("id, type, reservation_id, carte_id, commande_id")
     .eq("id", id)
     .maybeSingle();
   if (error) return ERREUR_GENERIQUE;
@@ -69,6 +71,9 @@ export async function renvoyerEmailNonDelivre(id: unknown, email: unknown): Prom
   if (ligne.carte_id && estTypeEmailCarte(ligne.type)) {
     // Même chemin que « Renvoyer l'email » de la fiche carte, qui efface aussi le refus.
     resultat = await renvoyerEmailCarte(ligne.carte_id, adresse);
+  } else if (ligne.commande_id && estTypeEmailCommande(ligne.type)) {
+    // Idem pour le lien de paiement (prolongé de 30 jours au passage).
+    resultat = await renvoyerLienPaiement(ligne.commande_id, adresse);
   } else if (ligne.reservation_id && estTypeEmailReservation(ligne.type)) {
     resultat = await renvoyerEmailReservation(supabase, ligne.reservation_id, ligne.type, adresse);
     if (!resultat.error) {

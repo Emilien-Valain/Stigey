@@ -1,4 +1,5 @@
 import type { CarteCadeau } from "@/lib/carte-cadeau/types";
+import type { CommandeCarte } from "@/lib/data/commandes-cartes";
 import { dureeLabel, prixLabel } from "@/lib/format";
 import { versTagsResend, type TagsEmail } from "@/lib/emails-non-delivres/regles";
 import {
@@ -150,6 +151,53 @@ export async function envoyerNotificationCarteVendue(carte: CarteCadeau): Promis
       ${recapitulatif(carte)}
       <p style="margin:0;color:${CLAY};font-size:13px;">Acheteur</p>
       <p style="margin:0;">${acheteur}</p>
+    `),
+  });
+}
+
+// Lien de paiement d'une carte commandée au salon (ADR-0015) : récapitulatif
+// et bouton « Payer en ligne ». La carte (PDF) part seulement après le paiement.
+export async function envoyerLienPaiement(
+  commande: Pick<
+    CommandeCarte,
+    "id" | "acheteurNom" | "acheteurEmail" | "soinNom" | "dureeMinutes" | "prixCentimes" | "beneficiaireNom" | "offertPar" | "expireLe"
+  >,
+  lien: string,
+): Promise<ResultatEnvoi> {
+  const prenom = commande.acheteurNom.trim().split(" ")[0];
+  const expire = new Intl.DateTimeFormat("fr-FR", {
+    timeZone: "Europe/Paris",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  }).format(new Date(commande.expireLe));
+  const ligne = (libelle: string, valeur: string) => `
+    <tr>
+      <td style="padding:4px 12px 4px 0;color:${CLAY};font-size:13px;white-space:nowrap;vertical-align:top;">${libelle}</td>
+      <td style="padding:4px 0;font-size:14px;">${valeur}</td>
+    </tr>`;
+
+  return envoyer({
+    tags: { type: "lien_paiement", commande_id: commande.id },
+    to: commande.acheteurEmail,
+    subject: `Votre carte cadeau Stigey — paiement en ligne`,
+    html: emailShell(`
+      <p>Bonjour ${echapper(prenom)},</p>
+      <p>Voici le lien pour régler la carte cadeau commandée au salon :</p>
+      <div style="margin:18px 0;padding:16px 18px;border-radius:14px;background:${IVORY};border:1px solid ${HAIRLINE};">
+        <div style="font-weight:700;color:${BROWNRED};font-size:16px;">${prixLabel(commande.prixCentimes)}</div>
+        <table style="margin-top:8px;border-collapse:collapse;">
+          ${ligne("Soin", `${echapper(commande.soinNom)} (${dureeLabel(commande.dureeMinutes)})`)}
+          ${ligne("Pour", echapper(commande.beneficiaireNom))}
+          ${ligne("Offert par", echapper(commande.offertPar))}
+        </table>
+      </div>
+      <p style="text-align:center;margin:26px 0;">
+        <a href="${lien}" style="display:inline-block;background:${BROWNRED};color:${IVORY};text-decoration:none;font-weight:700;padding:14px 28px;border-radius:999px;">Payer en ligne</a>
+      </p>
+      <p>Dès le paiement reçu, la carte vous arrive par email en PDF, prête à imprimer ou à transmettre. Ce lien est valable jusqu'au ${expire}.</p>
+      <p style="color:${CLAY};font-size:13px;">Vous n'avez pas commandé de carte cadeau ? Ignorez simplement cet email.</p>
+      <p>À très vite,<br>${praticienneNom()}</p>
     `),
   });
 }

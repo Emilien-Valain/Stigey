@@ -32,3 +32,34 @@ Deux manques constatés sur le projet voisin (DirectLoc) et repris ici :
   l'email (adresse corrigée au passage, email refait depuis l'état actuel) ou le
   **marque comme traité**. Le Report se renvoie comme la confirmation du
   créneau actuel : l'ancien créneau n'est plus connu, l'invitation est la même.
+
+## Décisions : lien de paiement de carte cadeau
+
+- **Vente au salon, « Paiement : au salon / en ligne »**. « Au salon » ne change
+  pas. « En ligne » (grisé si Stripe n'est pas configuré) rend l'email de
+  l'acheteur obligatoire et lui envoie un **lien de paiement**.
+- **La carte n'existe qu'une fois payée** (règle de l'ADR-0011 conservée). En
+  attendant, seule une **commande** existe (table `commandes_cartes`), sans
+  numéro ni PDF. Rien n'est envoyé d'autre que le lien.
+- **Prix figé à la commande** : prix du jour, promotion en cours comprise. Le
+  client paie le prix annoncé même si le tarif ou la promotion changent ensuite.
+  Le soin (nom, durée) est figé de même.
+- **Lien `/carte-cadeau/payer/<jeton>`** (jeton aléatoire, seul justificatif),
+  valable **30 jours**. La page montre le récapitulatif, demande l'acceptation des
+  CGV cartes cadeaux, puis ouvre Stripe Checkout au clic : le lien ne dépend pas
+  de l'expiration (24 h) d'une session Checkout. Une session encore ouverte est
+  réutilisée. Commande payée, annulée ou expirée : page claire sans bouton ;
+  jeton inconnu : 404.
+- **Au paiement** (webhook Stripe, métadonnée `commande_id`) : la carte est créée
+  depuis la commande (`enregistrer_carte_de_commande`, idempotente), origine
+  `en_ligne`, valable 6 mois **à partir du paiement**. Ensuite, comme un achat en
+  ligne : PDF à l'acheteur, facture Stripe, email « carte vendue » à la
+  praticienne, page merci. Une commande annulée entre-temps est honorée (le
+  paiement a eu lieu) ; un second paiement de la même commande ne crée pas de
+  seconde carte et est signalé dans les logs, à rembourser dans Stripe.
+- **Suivi dans l'admin** : section « En attente de paiement » de la page Cartes
+  cadeaux (expirées comprises), avec Renvoyer (adresse modifiable, lien prolongé
+  de 30 jours), Copier le lien (SMS) et Annuler. La carte payée indique « Par lien
+  de paiement ». Pas de relance automatique.
+- L'email du lien est suivi comme les autres (type `lien_paiement`) : alerte tant
+  que la commande n'est ni payée ni annulée.

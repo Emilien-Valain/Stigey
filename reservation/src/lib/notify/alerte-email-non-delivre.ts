@@ -21,7 +21,8 @@ export type AlerteEmailNonDelivre = {
   // « Rendez-vous du mar. 12 mars · 10 h 00 — Diagnostic » ou « Carte STG-7K4P — Diagnostic ».
   contexte?:
     | { genre: "reservation"; jour: string; heure: string; soin: string }
-    | { genre: "carte"; numero: string; soin: string };
+    | { genre: "carte"; numero: string; soin: string }
+    | { genre: "commande"; soin: string };
 };
 
 export async function envoyerAlerteEmailNonDelivre(a: AlerteEmailNonDelivre): Promise<void> {
@@ -41,14 +42,16 @@ export async function envoyerAlerteEmailNonDelivre(a: AlerteEmailNonDelivre): Pr
       ? `<p>Rendez-vous du ${jourCourtLabel(a.contexte.jour)} · ${heureLabel(a.contexte.heure)} — ${echapper(a.contexte.soin)}.</p>`
       : a.contexte?.genre === "carte"
         ? `<p>Carte cadeau ${echapper(a.contexte.numero)} — ${echapper(a.contexte.soin)}.</p>`
-        : "";
+        : a.contexte?.genre === "commande"
+          ? `<p>Carte cadeau en attente de paiement — ${echapper(a.contexte.soin)}.</p>`
+          : "";
   const cause = a.temporaire
     ? "Sa messagerie a bloqué l'email (filtre anti-spam ou boîte pleine) : l'adresse est sans doute valide."
     : "L'adresse semble ne pas exister : demandez-lui la bonne adresse.";
   const telephone = a.client?.telephone
     ? ` au <a href="tel:${echapper(a.client.telephone.replace(/[^\d+]/g, ""))}">${echapper(a.client.telephone)}</a>`
     : "";
-  const page = a.contexte?.genre === "carte" ? "cartes-cadeaux" : "reservations";
+  const page = a.contexte?.genre === "reservation" ? "reservations" : "cartes-cadeaux";
   const suite = a.type
     ? `<p>Vous pourrez ensuite renvoyer ${LIBELLES[a.type].renvoi} depuis <a href="${urlSite()}/admin/${page}">l'admin</a> (bandeau rouge), en corrigeant l'adresse si besoin.</p>`
     : "";
