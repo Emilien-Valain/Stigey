@@ -10,7 +10,7 @@ import {
   type ResultatEnvoi,
 } from "./resend";
 import { urlSite } from "@/lib/url-site";
-import { BROWNRED, CLAY, HAIRLINE, IVORY, emailShell } from "./reservation-emails";
+import { BROWNRED, CLAY, HAIRLINE, IVORY, echapper, emailShell } from "./reservation-emails";
 
 // Emails de la Carte cadeau (ADR-0011) : la carte à l'acheteur (PDF joint) et
 // la notification de vente à la praticienne. Même politique que les emails de
@@ -32,14 +32,7 @@ function dateLongue(iso: string): string {
 
 // Les noms viennent d'un formulaire public : on les échappe avant de les
 // injecter dans le HTML.
-export function echapper(texte: string): string {
-  return texte
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
+export { echapper };
 
 export function nomPieceJointe(numero: string): string {
   return `carte-cadeau-${numero}.pdf`;

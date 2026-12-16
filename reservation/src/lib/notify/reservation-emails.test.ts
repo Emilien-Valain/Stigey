@@ -97,3 +97,37 @@ describe("tags des emails clients", () => {
     expect(send.mock.calls[0][0].tags).toBeUndefined();
   });
 });
+
+// Le nom, l'email et le téléphone viennent du formulaire public : jamais de
+// HTML brut dans un email parti du domaine du salon (faux lien, hameçonnage).
+describe("champs client échappés", () => {
+  const piege = {
+    ...sansEmail,
+    nom: '<a/href="https://piege.example">Cliquez</a> <b>Dupont</b>',
+    email: 'x"><img src=https://piege.example/p.gif>@mail.fr',
+    telephone: "<script>alert(1)</script>",
+  };
+
+  it.each([
+    ["confirmation", () => envoyerConfirmation(piege)],
+    ["report", () => envoyerReport(piege, "2027-03-09", "09:00")],
+    ["annulation", () => envoyerAnnulation(piege)],
+    ["rappel", () => envoyerRappel(piege)],
+    ["notification praticienne", () => envoyerNotificationPraticienne(piege)],
+  ])("%s : aucune balise injectée, texte lisible", async (_type, envoi) => {
+    await envoi();
+    const html: string = send.mock.calls[0][0].html;
+    expect(html).not.toContain("<a/href");
+    expect(html).not.toContain("<img");
+    expect(html).not.toContain("<script");
+    expect(html).not.toContain("<b>Dupont");
+    expect(html).toContain("&lt;a/href=&quot;https://piege.example&quot;&gt;Cliquez&lt;/a&gt;");
+  });
+
+  it("la notification praticienne montre email et téléphone échappés", async () => {
+    await envoyerNotificationPraticienne(piege);
+    const html: string = send.mock.calls[0][0].html;
+    expect(html).toContain("x&quot;&gt;&lt;img src=https://piege.example/p.gif&gt;@mail.fr");
+    expect(html).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
+  });
+});

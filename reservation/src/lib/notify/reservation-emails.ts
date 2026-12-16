@@ -10,6 +10,18 @@ import {
   type ResultatEnvoi,
 } from "./resend";
 
+// Texte saisi par une cliente (nom, email, téléphone) inséré dans le HTML d'un
+// email : échappé, sinon un « nom » en HTML glisserait un faux lien dans un
+// email parti du domaine du salon.
+export function echapper(texte: string): string {
+  return texte
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 export const LIEU = "20 rue de la Préfecture, 49100 Angers";
 
 // Charte graphique (voir src/app/globals.css) — dupliquée ici car les emails
@@ -161,8 +173,8 @@ export async function envoyerConfirmation(r: ReservationPourEmail) {
     to: r.email,
     subject: `C'est confirmé — ${creneauLabel(r.jour, r.heureDebut)}`,
     html: emailShell(`
-      <p>Bonjour ${r.nom.split(" ")[0]},</p>
-      <p>Votre rendez-vous <strong>${r.prestationNom}</strong> est confirmé :</p>
+      <p>Bonjour ${echapper(r.nom.split(" ")[0])},</p>
+      <p>Votre rendez-vous <strong>${echapper(r.prestationNom)}</strong> est confirmé :</p>
       ${creneauBox(creneauLabel(r.jour, r.heureDebut), LIEU)}${r.carteCadeauNumero ? `
       <p>Réglé par carte cadeau n° <strong>${r.carteCadeauNumero}</strong>.</p>` : ""}
       <p>Vous trouverez une invitation calendrier en pièce jointe. Annulation libre jusqu'à 24 h avant.</p>
@@ -198,8 +210,8 @@ export async function envoyerNotificationPraticienne(r: ReservationPourEmail) {
     html: emailShell(`
       <p>Bonjour ${praticienneNom().split(" ")[0]},</p>
       <p>Une nouvelle réservation vient d'arriver :</p>
-      ${creneauBox(creneauLabel(r.jour, r.heureDebut), r.prestationNom)}
-      <p style="margin:0;">${r.nom}<br>${r.email ?? "Sans email"}${r.telephone ? `<br>${r.telephone}` : ""}</p>${r.carteCadeauNumero ? `
+      ${creneauBox(creneauLabel(r.jour, r.heureDebut), echapper(r.prestationNom))}
+      <p style="margin:0;">${echapper(r.nom)}<br>${r.email ? echapper(r.email) : "Sans email"}${r.telephone ? `<br>${echapper(r.telephone)}` : ""}</p>${r.carteCadeauNumero ? `
       <p>Réglé par carte cadeau n° <strong>${r.carteCadeauNumero}</strong>.</p>` : ""}
       <p>Invitation calendrier en pièce jointe.</p>
     `),
@@ -228,8 +240,8 @@ export async function envoyerReport(r: ReservationPourEmail, ancienJour: string,
     to: r.email,
     subject: `Votre rendez-vous a été reporté — ${creneauLabel(r.jour, r.heureDebut)}`,
     html: emailShell(`
-      <p>Bonjour ${r.nom.split(" ")[0]},</p>
-      <p>Votre rendez-vous <strong>${r.prestationNom}</strong> a été reporté :</p>
+      <p>Bonjour ${echapper(r.nom.split(" ")[0])},</p>
+      <p>Votre rendez-vous <strong>${echapper(r.prestationNom)}</strong> a été reporté :</p>
       <p style="margin:0;color:${CLAY};text-decoration:line-through;">${creneauLabel(ancienJour, ancienHeure)}</p>
       ${creneauBox(creneauLabel(r.jour, r.heureDebut), LIEU)}
       <p>Votre agenda se met à jour automatiquement avec la pièce jointe ci-dessous.</p>
@@ -260,8 +272,8 @@ export async function envoyerAnnulation(r: ReservationPourEmail) {
     to: r.email,
     subject: `Votre rendez-vous du ${creneauLabel(r.jour, r.heureDebut)} est annulé`,
     html: emailShell(`
-      <p>Bonjour ${r.nom.split(" ")[0]},</p>
-      <p>Votre rendez-vous <strong>${r.prestationNom}</strong> du ${creneauLabel(r.jour, r.heureDebut)} a été annulé. Le créneau est libéré.</p>
+      <p>Bonjour ${echapper(r.nom.split(" ")[0])},</p>
+      <p>Votre rendez-vous <strong>${echapper(r.prestationNom)}</strong> du ${creneauLabel(r.jour, r.heureDebut)} a été annulé. Le créneau est libéré.</p>
       <p>Envie de reprendre rendez-vous ? Le site reste ouvert 24 h / 24.</p>
       <p>${praticienneNom()}</p>
     `),
@@ -277,8 +289,8 @@ export async function envoyerRappel(r: ReservationPourEmail) {
     to: r.email,
     subject: `Demain ou après-demain : ${r.prestationNom} chez Stigey`,
     html: emailShell(`
-      <p>Bonjour ${r.nom.split(" ")[0]},</p>
-      <p>Petit rappel : votre rendez-vous <strong>${r.prestationNom}</strong> approche.</p>
+      <p>Bonjour ${echapper(r.nom.split(" ")[0])},</p>
+      <p>Petit rappel : votre rendez-vous <strong>${echapper(r.prestationNom)}</strong> approche.</p>
       ${creneauBox(creneauLabel(r.jour, r.heureDebut), LIEU)}
       <p>Un empêchement ? Vous pouvez encore annuler ou reporter gratuitement jusqu'à 24 h avant le
       rendez-vous — écrivez-moi ou appelez au 06 65 13 95 69.</p>
