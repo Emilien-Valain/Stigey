@@ -1,6 +1,13 @@
 import type { CarteCadeau } from "@/lib/carte-cadeau/types";
 import { dureeLabel, prixLabel } from "@/lib/format";
-import { getResendClient, adresseExpedition, praticienneEmail, praticienneNom } from "./resend";
+import { versTagsResend, type TagsEmail } from "@/lib/emails-non-delivres/regles";
+import {
+  getResendClient,
+  adresseExpedition,
+  praticienneEmail,
+  praticienneNom,
+  type ResultatEnvoi,
+} from "./resend";
 import { urlSite } from "@/lib/url-site";
 import { BROWNRED, CLAY, HAIRLINE, IVORY, emailShell } from "./reservation-emails";
 
@@ -24,7 +31,7 @@ function dateLongue(iso: string): string {
 
 // Les noms viennent d'un formulaire public : on les échappe avant de les
 // injecter dans le HTML.
-function echapper(texte: string): string {
+export function echapper(texte: string): string {
   return texte
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
@@ -56,14 +63,15 @@ function recapitulatif(carte: CarteCadeau): string {
   `;
 }
 
-// Ce que l'admin doit savoir d'un envoi : la carte est-elle vraiment partie ?
-export type ResultatEnvoi = "envoye" | "non_configure" | "echec";
+export type { ResultatEnvoi };
 
 async function envoyer(params: {
   to: string;
   subject: string;
   html: string;
   pdf?: { nom: string; contenu: Uint8Array };
+  // Emails clients seulement : retrouver l'email s'il est refusé (ADR-0015).
+  tags?: TagsEmail;
 }): Promise<ResultatEnvoi> {
   const client = getResendClient();
   if (!client) {
@@ -77,6 +85,7 @@ async function envoyer(params: {
       to: params.to,
       subject: params.subject,
       html: params.html,
+      tags: params.tags ? versTagsResend(params.tags) : undefined,
       attachments: params.pdf
         ? [
             {
@@ -110,6 +119,7 @@ export async function envoyerCarteCadeau(
   const cgv = `${urlSite()}/cgv-cartes-cadeaux`;
 
   return envoyer({
+    tags: { type: "carte_cadeau", carte_id: carte.id },
     to: carte.acheteurEmail,
     subject: `Votre carte cadeau Stigey — ${carte.soinNom}`,
     html: emailShell(`

@@ -3,6 +3,9 @@ import { getPrestations } from "@/lib/data/prestations";
 import { dateLongue } from "@/lib/carte-cadeau/pdf";
 import { prixDuJourLabel, prixFigeLabel } from "@/lib/promotion/libelle";
 import type { EtatCarte } from "@/lib/carte-cadeau/types";
+import { getEmailsNonDelivres } from "@/lib/data/emails-non-delivres";
+import { rebondCarteActionnable } from "@/lib/emails-non-delivres/regles";
+import { versAlerteUI } from "@/lib/emails-non-delivres/admin";
 import CartesCadeauxClient, { type CarteItem, type SoinOffrable } from "./CartesCadeauxClient";
 
 // Les cartes valides d'abord (celles qu'on cherche quand le bénéficiaire
@@ -19,9 +22,10 @@ const DATE_ENVOI = new Intl.DateTimeFormat("fr-FR", {
 });
 
 export default async function CartesCadeauxPage() {
-  const [cartes, prestations] = await Promise.all([
+  const [cartes, prestations, emails] = await Promise.all([
     getCartesCadeaux(),
     getPrestations(),
+    getEmailsNonDelivres(),
   ]);
 
   const items: CarteItem[] = [...cartes]
@@ -43,6 +47,10 @@ export default async function CartesCadeauxPage() {
       etat: c.etat,
       envoyeeLe: c.envoyeeLe ? DATE_ENVOI.format(new Date(c.envoyeeLe)) : "",
       questions: prestations.find((p) => p.id === c.prestationId)?.questions ?? [],
+      // Emails refusés qui comptent encore : carte Valide (ADR-0015).
+      emailsNonDelivres: rebondCarteActionnable(c)
+        ? emails.filter((e) => e.carteId === c.id).map(versAlerteUI)
+        : [],
     }));
 
   // Vente au salon au prix du jour : celui que creer_carte_salon appliquera.

@@ -1,4 +1,5 @@
 import { Resend } from "resend";
+import { domaineDe } from "@/lib/emails-non-delivres/webhook";
 
 // Pas de clé configurée (dev local avant branchement, voir .env.local.example)
 // -> les fonctions d'envoi deviennent des no-op silencieux plutôt que de
@@ -20,4 +21,13 @@ export function praticienneEmail(): string {
 
 export function praticienneNom(): string {
   return process.env.PRATICIENNE_NOM ?? "Sonia Bah";
+}
+
+// Ce que l'appelant doit savoir d'un envoi : l'email est-il vraiment parti ?
+export type ResultatEnvoi = "envoye" | "non_configure" | "echec";
+
+// Domaine d'expédition (« stigey.com ») : le webhook Resend ignore les refus
+// d'emails partis d'un autre domaine du même compte Resend (ADR-0015).
+export function domaineExpedition(): string {
+  return domaineDe(adresseExpedition());
 }

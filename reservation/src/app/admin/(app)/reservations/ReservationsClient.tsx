@@ -3,6 +3,11 @@
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import StatusChip from "@/components/admin/StatusChip";
+import {
+  BandeauEmailNonDelivre,
+  CompteurEmailsNonDelivres,
+  type AlerteEmailUI,
+} from "@/components/admin/EmailNonDelivre";
 import Modal from "@/components/admin/Modal";
 import {
   annulerReservation,
@@ -47,6 +52,8 @@ type Item = {
   actionnable: boolean;
   // Réponses au Questionnaire du soin (ADR-0014), figées à la réservation.
   reponses: ReponseFigee[];
+  // Emails refusés par la messagerie du client, à traiter (ADR-0015).
+  emailsNonDelivres: AlerteEmailUI[];
 };
 
 export type { Item as ReservationItem };
@@ -243,6 +250,16 @@ export default function ReservationsClient({
           </div>
         </div>
       </div>
+
+      <CompteurEmailsNonDelivres
+        elements={avenir
+          .filter((r) => r.emailsNonDelivres.length > 0)
+          .map((r) => ({ id: r.id, nom: `${r.nom} · ${r.jour}` }))}
+        onOuvrir={(id) => {
+          setTab("avenir");
+          setDetailId(id);
+        }}
+      />
 
       {/* Filtres : un seul jeu de champs. Mobile : recherche + bouton qui déplie
           le reste. Desktop : recherche et listes sur une ligne, statuts et carte cadeau dessous. */}
@@ -702,6 +719,9 @@ export default function ReservationsClient({
               last
             />
           </div>
+          {detail.emailsNonDelivres.map((alerte) => (
+            <BandeauEmailNonDelivre key={alerte.id} alerte={alerte} emailActuel={detail.email} />
+          ))}
           <ReponsesQuestionnaire
             key={detail.id}
             reservationId={detail.id}

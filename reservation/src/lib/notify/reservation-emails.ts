@@ -1,7 +1,14 @@
 import { construireIcs } from "@/lib/ics";
 import { jourCourtLabel } from "@/lib/calendrier";
 import { heureLabel } from "@/lib/format";
-import { getResendClient, adresseExpedition, praticienneEmail, praticienneNom } from "./resend";
+import { versTagsResend, type TagsEmail } from "@/lib/emails-non-delivres/regles";
+import {
+  getResendClient,
+  adresseExpedition,
+  praticienneEmail,
+  praticienneNom,
+  type ResultatEnvoi,
+} from "./resend";
 
 export const LIEU = "20 rue de la Préfecture, 49100 Angers";
 
@@ -80,23 +87,26 @@ async function envoyer(params: {
   subject: string;
   html: string;
   ics?: { contenu: string; methode: "REQUEST" | "CANCEL" };
-}) {
+  // Emails clients seulement : retrouver l'email s'il est refusé (ADR-0015).
+  tags?: TagsEmail;
+}): Promise<ResultatEnvoi | "sans_email"> {
   if (!params.to) {
     console.info(`[email] pas d'adresse (client sans email) — email "${params.subject}" non envoyé.`);
-    return;
+    return "sans_email";
   }
   const client = getResendClient();
   if (!client) {
     console.info(`[email] Resend non configuré (RESEND_API_KEY absente) — email "${params.subject}" à ${params.to} non envoyé.`);
-    return;
+    return "non_configure";
   }
 
   try {
-    await client.emails.send({
+    const { error } = await client.emails.send({
       from: adresseExpedition(),
       to: params.to,
       subject: params.subject,
       html: params.html,
+      tags: params.tags ? versTagsResend(params.tags) : undefined,
       attachments: params.ics
         ? [
             {
@@ -111,8 +121,14 @@ async function envoyer(params: {
           ]
         : undefined,
     });
+    if (error) {
+      console.error(`[email] échec d'envoi ("${params.subject}" à ${params.to}) :`, error);
+      return "echec";
+    }
+    return "envoye";
   } catch (err) {
     console.error(`[email] échec d'envoi ("${params.subject}" à ${params.to}) :`, err);
+    return "echec";
   }
 }
 
@@ -140,7 +156,8 @@ export function icsConfirmation(r: ReservationPourEmail): string {
 export async function envoyerConfirmation(r: ReservationPourEmail) {
   const ics = icsConfirmation(r);
 
-  await envoyer({
+  return envoyer({
+    tags: { type: "confirmation", reservation_id: r.id },
     to: r.email,
     subject: `C'est confirmé — ${creneauLabel(r.jour, r.heureDebut)}`,
     html: emailShell(`
@@ -206,7 +223,8 @@ export async function envoyerReport(r: ReservationPourEmail, ancienJour: string,
     clienteEmail: r.email,
   });
 
-  await envoyer({
+  return envoyer({
+    tags: { type: "report", reservation_id: r.id },
     to: r.email,
     subject: `Votre rendez-vous a été reporté — ${creneauLabel(r.jour, r.heureDebut)}`,
     html: emailShell(`
@@ -237,7 +255,8 @@ export async function envoyerAnnulation(r: ReservationPourEmail) {
     clienteEmail: r.email,
   });
 
-  await envoyer({
+  return envoyer({
+    tags: { type: "annulation", reservation_id: r.id },
     to: r.email,
     subject: `Votre rendez-vous du ${creneauLabel(r.jour, r.heureDebut)} est annulé`,
     html: emailShell(`
@@ -253,7 +272,8 @@ export async function envoyerAnnulation(r: ReservationPourEmail) {
 // Rappel anti-no-show (ADR-0002) : ~48 h avant, sans nouvelle pièce jointe
 // (l'évènement est déjà dans l'agenda depuis la confirmation).
 export async function envoyerRappel(r: ReservationPourEmail) {
-  await envoyer({
+  return envoyer({
+    tags: { type: "rappel", reservation_id: r.id },
     to: r.email,
     subject: `Demain ou après-demain : ${r.prestationNom} chez Stigey`,
     html: emailShell(`

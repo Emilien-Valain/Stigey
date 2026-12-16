@@ -2,6 +2,11 @@
 
 import { useMemo, useState } from "react";
 import Modal from "@/components/admin/Modal";
+import {
+  BandeauEmailNonDelivre,
+  CompteurEmailsNonDelivres,
+  type AlerteEmailUI,
+} from "@/components/admin/EmailNonDelivre";
 import ChoixCreneau from "@/components/admin/ChoixCreneau";
 import {
   creerReservationDepuisCarte,
@@ -35,6 +40,8 @@ export type CarteItem = {
   envoyeeLe: string; // « 6 décembre 2026 à 14:32 », "" si jamais partie par email
   // Questionnaire actuel du soin de la carte (ADR-0014), facultatif ici.
   questions: Question[];
+  // Email de la carte refusé par la messagerie de l'acheteur (ADR-0015).
+  emailsNonDelivres: AlerteEmailUI[];
 };
 
 // La carte a une adresse mais n'est jamais partie : à renvoyer.
@@ -145,6 +152,13 @@ export default function CartesCadeauxClient({
           Vendre une carte
         </button>
       </div>
+
+      <CompteurEmailsNonDelivres
+        elements={cartes
+          .filter((c) => c.emailsNonDelivres.length > 0)
+          .map((c) => ({ id: c.id, nom: `${c.acheteur} · ${c.numero}` }))}
+        onOuvrir={setDetailId}
+      />
 
       <div className="mt-5 flex flex-col gap-3 md:flex-row md:items-center">
         <label className="md:w-[320px]">
@@ -374,6 +388,10 @@ function DetailModal({ carte, onClose }: { carte: CarteItem; onClose: () => void
               last
             />
           </div>
+
+          {carte.emailsNonDelivres.map((alerte) => (
+            <BandeauEmailNonDelivre key={alerte.id} alerte={alerte} emailActuel={carte.acheteurEmail} />
+          ))}
 
           {info && (
             <div role="status" className="mt-3 rounded-[10px] bg-sunflower/40 px-3.5 py-2.5 text-[12.5px] text-coffee">

@@ -140,6 +140,9 @@ export async function renvoyerEmailCarte(id: unknown, email: unknown): Promise<R
   if (envoi === "non_configure") {
     return { error: "L'envoi d'emails n'est pas configuré sur ce site : rien n'est parti. Téléchargez le PDF." };
   }
+  // Renvoyée : un refus précédent de cet email est réglé (ADR-0015).
+  await supabase.from("emails_non_delivres").delete().eq("carte_id", id).eq("type", "carte_cadeau");
+  revalider();
   return {};
 }
 

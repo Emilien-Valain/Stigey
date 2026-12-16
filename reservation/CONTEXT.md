@@ -142,6 +142,13 @@ crée la Réservation depuis la carte. Ses états : **Valide** → **Utilisée**
 Réservation remet la carte à Valide ; un No-show la consomme. Voir ADR-0011.
 _Avoid_: Bon cadeau (sauf sur le PDF imprimé), chèque cadeau, avoir, crédit
 
+**Email non délivré**:
+Email envoyé à un client et refusé par sa messagerie (adresse inexistante,
+filtre anti-spam). La praticienne est prévenue tant qu'il compte encore
+(rendez-vous à venir, carte Valide), puis le renvoie ou le marque comme traité.
+Voir ADR-0015.
+_Avoid_: Bounce, rebond (dans l'UI), email en erreur
+
 **Offrable**:
 Case d'une Prestation qui permet de la vendre en Carte cadeau. Cochée par défaut.
 _Avoid_: Cadeau, éligible

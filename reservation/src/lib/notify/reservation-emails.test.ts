@@ -69,3 +69,31 @@ describe("client avec email", () => {
     );
   });
 });
+
+// ADR-0015 : chaque email client porte ses tags Resend, pour retrouver un refus.
+describe("tags des emails clients", () => {
+  const avecEmail = { ...sansEmail, email: "mariam@mail.fr" };
+
+  it.each([
+    ["confirmation", () => envoyerConfirmation(avecEmail)],
+    ["report", () => envoyerReport(avecEmail, "2027-03-09", "09:00")],
+    ["annulation", () => envoyerAnnulation(avecEmail)],
+    ["rappel", () => envoyerRappel(avecEmail)],
+  ])("%s : type et réservation", async (type, envoi) => {
+    expect(await envoi()).toBe("envoye");
+    expect(send.mock.calls[0][0].tags).toEqual([
+      { name: "type", value: type },
+      { name: "reservation_id", value: "r1" },
+    ]);
+  });
+
+  it("un refus de Resend est signalé, pas avalé", async () => {
+    send.mockResolvedValueOnce({ data: null, error: { message: "domaine non vérifié" } });
+    expect(await envoyerConfirmation(avecEmail)).toBe("echec");
+  });
+
+  it("la notification à la praticienne n'a pas de tags", async () => {
+    await envoyerNotificationPraticienne(avecEmail);
+    expect(send.mock.calls[0][0].tags).toBeUndefined();
+  });
+});

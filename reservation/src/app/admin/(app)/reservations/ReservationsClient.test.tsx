@@ -14,7 +14,12 @@ vi.mock("@/lib/actions/reservations-admin", () => ({
   creerReservationAdmin: vi.fn(),
   listerReponsesPrecedentes: vi.fn(async () => ({ reservations: [] })),
 }));
+vi.mock("@/lib/actions/emails-non-delivres-admin", () => ({
+  marquerEmailTraite: vi.fn(async () => ({})),
+  renvoyerEmailNonDelivre: vi.fn(async () => ({})),
+}));
 import { listerReponsesPrecedentes } from "@/lib/actions/reservations-admin";
+import { renvoyerEmailNonDelivre } from "@/lib/actions/emails-non-delivres-admin";
 
 beforeEach(() => replace.mockClear());
 afterEach(cleanup);
@@ -40,6 +45,7 @@ function resa(id: string, champs: Partial<ReservationItem> = {}): ReservationIte
     statutLabel: "Confirmée",
     actionnable: true,
     reponses: [],
+    emailsNonDelivres: [],
     ...champs,
   };
 }
@@ -244,5 +250,43 @@ describe("questionnaire dans le détail", () => {
     expect(within(precedentes).getByText(/Diagnostic/)).toBeTruthy();
     expect(within(precedentes).getByText("Oui")).toBeTruthy();
     expect(listerReponsesPrecedentes).toHaveBeenCalledWith("q1");
+  });
+});
+
+describe("emails non délivrés", () => {
+  const alerte = {
+    id: "e1",
+    email: "L'email de confirmation",
+    renvoi: "la confirmation",
+    adresse: "nadia@mail.fr",
+    raison: "550 5.1.1 user unknown",
+    temporaire: false,
+    survenuLe: "12 décembre à 14:32",
+  };
+
+  it("le compteur ouvre la fiche, qui propose de corriger l'adresse et de renvoyer", async () => {
+    render(
+      <ReservationsClient
+        avenir={[resa("b1", { emailsNonDelivres: [alerte] }), resa("b2", { nom: "Élodie Martin" })]}
+        historique={[]}
+        periode="3m"
+        groupes={[]}
+      />,
+    );
+    expect(screen.getByText("1 email non délivré")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Nadia Ben Salem · Dim 6 déc" }));
+
+    expect(screen.getByText("L'email de confirmation n'est pas arrivé")).toBeTruthy();
+    expect(screen.getByText(/550 5.1.1 user unknown/)).toBeTruthy();
+    const champ = screen.getByLabelText("Adresse email");
+    await userEvent.clear(champ);
+    await userEvent.type(champ, "nadia@gmail.com");
+    await userEvent.click(screen.getByRole("button", { name: "Renvoyer la confirmation" }));
+    expect(renvoyerEmailNonDelivre).toHaveBeenCalledWith("e1", "nadia@gmail.com");
+  });
+
+  it("pas de compteur sans email non délivré", () => {
+    rendu();
+    expect(screen.queryByText(/non délivrés?$/)).toBeNull();
   });
 });

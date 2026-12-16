@@ -14,6 +14,11 @@ vi.mock("@/lib/actions/cartes-cadeaux-admin", () => ({
   vendreCarteAuSalon: vi.fn(),
 }));
 
+vi.mock("@/lib/actions/emails-non-delivres-admin", () => ({
+  marquerEmailTraite: vi.fn(async () => ({})),
+  renvoyerEmailNonDelivre: vi.fn(async () => ({})),
+}));
+
 afterEach(cleanup);
 
 function carte(etat: CarteItem["etat"], envoyeeLe = "6 décembre 2026 à 14:32"): CarteItem {
@@ -34,6 +39,7 @@ function carte(etat: CarteItem["etat"], envoyeeLe = "6 décembre 2026 à 14:32")
     etat,
     envoyeeLe,
     questions: [],
+    emailsNonDelivres: [],
   };
 }
 

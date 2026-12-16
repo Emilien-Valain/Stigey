@@ -4,6 +4,10 @@ import { jourCourtLabel } from "@/lib/calendrier";
 import { heureLabel } from "@/lib/format";
 import { prixDuJourLabel, prixFigeLabel } from "@/lib/promotion/libelle";
 import { debutPeriode, lirePeriode } from "@/lib/periodes-reservations";
+import { getEmailsNonDelivres, type EmailNonDelivre } from "@/lib/data/emails-non-delivres";
+import { estTypeEmailReservation, rebondReservationActionnable } from "@/lib/emails-non-delivres/regles";
+import { versAlerteUI } from "@/lib/emails-non-delivres/admin";
+import { aujourdhuiAParis } from "@/lib/saisie-admin";
 import ReservationsClient from "./ReservationsClient";
 import type { GroupeSoins } from "./NouvelleReservation";
 
@@ -14,7 +18,24 @@ const STATUT_LABELS: Record<string, string> = {
   no_show: "No-show",
 };
 
-function toItem(r: Awaited<ReturnType<typeof getReservationsAvenir>>[number], actionnable: boolean) {
+// Emails refusés qui comptent encore pour cette Réservation (ADR-0015).
+function alertesDe(r: { id: string; statut: string; jour: string }, emails: EmailNonDelivre[]) {
+  const aujourdhui = aujourdhuiAParis();
+  return emails
+    .filter(
+      (e) =>
+        e.reservationId === r.id &&
+        estTypeEmailReservation(e.type) &&
+        rebondReservationActionnable(e.type, r, aujourdhui),
+    )
+    .map(versAlerteUI);
+}
+
+function toItem(
+  r: Awaited<ReturnType<typeof getReservationsAvenir>>[number],
+  actionnable: boolean,
+  emails: EmailNonDelivre[],
+) {
   return {
     id: r.id,
     jourIso: r.jour,
@@ -38,6 +59,7 @@ function toItem(r: Awaited<ReturnType<typeof getReservationsAvenir>>[number], ac
     statutLabel: STATUT_LABELS[r.statut] ?? r.statut,
     actionnable: actionnable && r.statut === "confirmee",
     reponses: r.reponses,
+    emailsNonDelivres: alertesDe(r, emails),
   };
 }
 
@@ -49,12 +71,13 @@ export default async function ReservationsPage({
   const { periode: brut } = await searchParams;
   const periode = lirePeriode(brut);
 
-  const [avenir, historique, categories, prestations] =
+  const [avenir, historique, categories, prestations, emails] =
     await Promise.all([
       getReservationsAvenir(),
       getReservationsHistorique(debutPeriode(periode)),
       getCategories(),
       getPrestations(),
+      getEmailsNonDelivres(),
     ]);
 
   // Soins actifs pour la Nouvelle réservation, dans l'ordre de la praticienne,
@@ -87,8 +110,8 @@ export default async function ReservationsPage({
 
   return (
     <ReservationsClient
-      avenir={avenir.map((r) => toItem(r, true))}
-      historique={historique.map((r) => toItem(r, false))}
+      avenir={avenir.map((r) => toItem(r, true, emails))}
+      historique={historique.map((r) => toItem(r, false, emails))}
       periode={periode}
       groupes={groupes}
     />
