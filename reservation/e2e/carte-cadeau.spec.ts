@@ -114,6 +114,7 @@ test("achat d'une carte cadeau, paiement confirmé par webhook, puis Réservatio
     beneficiaireNom: BENEFICIAIRE,
     offertPar: "Paul Acheteur",
     cgvAcceptees: true,
+    code: null, // pas de code promo saisi (ADR-0016)
   });
 
   if (CHECKOUT_REEL) {
