@@ -32,6 +32,13 @@ function lirePromotion(input: unknown): PromotionInput | null {
   if (typeof p.debut !== "string" || typeof p.fin !== "string") return null;
   if (!Array.isArray(p.prestationIds) || p.prestationIds.length > SOINS_MAX) return null;
   if (!p.prestationIds.every(uuidValide)) return null;
+  // Code promo (ADR-0016) : facultatif, absent = Promotion automatique.
+  const code = p.code ?? null;
+  const plafond = p.plafond ?? null;
+  const uneFoisParClient = p.uneFoisParClient ?? true;
+  if (code !== null && typeof code !== "string") return null;
+  if (plafond !== null && (typeof plafond !== "number" || !Number.isInteger(plafond))) return null;
+  if (typeof uneFoisParClient !== "boolean") return null;
   return {
     id: p.id,
     nom: p.nom,
@@ -40,6 +47,9 @@ function lirePromotion(input: unknown): PromotionInput | null {
     debut: p.debut,
     fin: p.fin,
     prestationIds: p.prestationIds,
+    code: code === null ? null : code.trim() || null,
+    plafond,
+    uneFoisParClient,
   };
 }
 
@@ -63,6 +73,9 @@ export async function enregistrerPromotion(input: unknown): Promise<ResultatActi
       debut: p.debut,
       fin: p.fin,
       prestation_ids: p.prestationIds,
+      code: p.code,
+      plafond: p.plafond,
+      une_fois_par_client: p.uneFoisParClient,
     },
   });
   if (error) return { error: messagePromotion(error) };

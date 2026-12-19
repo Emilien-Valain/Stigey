@@ -557,6 +557,7 @@ describe("versCarteCadeau() : ligne de la vue -> CarteCadeau", () => {
       prixInitialCentimes: null,
       promotionId: null,
       promotionNom: null,
+      promotionCode: null,
       acheteurNom: "Marie Dupont",
       acheteurEmail: "marie@test.fr",
       acheteurTelephone: "06 00 00 00 00",

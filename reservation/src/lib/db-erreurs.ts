@@ -73,6 +73,18 @@ export function messagePromotion(error: { message?: string; details?: string | n
   if (message.includes("promotion_nom_invalide")) {
     return "Le nom est nécessaire (80 caractères au plus).";
   }
+  if (message.includes("code_promo_invalide")) {
+    return "Le code doit faire de 3 à 30 caractères : lettres, chiffres, tiret ou tiret bas, sans espace.";
+  }
+  if (message.includes("code_promo_deja_pris")) {
+    return "Ce code existe déjà dans une autre promotion (même terminée). Choisissez-en un autre.";
+  }
+  if (message.includes("code_promo_verrouille")) {
+    return "Ce code a déjà été utilisé : il ne peut plus changer. Le reste de la promotion reste modifiable.";
+  }
+  if (message.includes("plafond_invalide")) {
+    return "Le nombre d'utilisations doit être d'au moins 1, ou vide pour illimité.";
+  }
   if (message.includes("promotion_a_venir")) {
     return "Cette promotion n'a pas encore commencé : supprimez-la plutôt.";
   }

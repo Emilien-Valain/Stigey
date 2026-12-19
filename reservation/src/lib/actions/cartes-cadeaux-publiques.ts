@@ -11,6 +11,7 @@ import { getStripe, type MetadonneesCarte } from "@/lib/stripe";
 import { createPublicClient } from "@/lib/supabase/public";
 import { venteEnLigneOuverte } from "@/lib/vente-en-ligne";
 import { emailValide, uuidValide } from "@/lib/validation";
+import { codeBienForme, messageRefusCode, type PrixAvecCode } from "@/lib/promotion/code";
 
 // Bornes des champs libres : elles tiennent sous la limite Stripe de 500
 // caractères par valeur de métadonnée, et sur la carte imprimée.
@@ -30,12 +31,6 @@ type Resultat = { url: string } | { erreur: string };
 type MetadonneesSession = MetadonneesCarte & {
   promotion_id?: string;
   prix_initial_centimes?: string;
-};
-
-type PrixDuJour = {
-  prix_centimes: number;
-  prix_initial_centimes: number | null;
-  promotion_id: string | null;
 };
 
 function texte(valeur: unknown): string {
@@ -60,6 +55,7 @@ function valider(input: AchatCarteInput): AchatValide | { erreur: string } {
   const acheteurTelephone = texte(input.acheteurTelephone) || null;
   const beneficiaireNom = texte(input.beneficiaireNom);
   const offertPar = texte(input.offertPar);
+  const code = texte(input.code).toUpperCase() || null;
 
   if (!acheteurNom || !beneficiaireNom || !offertPar) {
     return { erreur: "Merci de renseigner votre nom, celui du bénéficiaire et « Offert par »." };
@@ -76,8 +72,12 @@ function valider(input: AchatCarteInput): AchatValide | { erreur: string } {
   if (input.cgvAcceptees !== true) {
     return { erreur: "Merci d'accepter les conditions générales de vente des cartes cadeaux." };
   }
+  if (code !== null && !codeBienForme(code)) {
+    return { erreur: messageRefusCode("code_inconnu") };
+  }
 
   return {
+    code,
     prestationId,
     varianteId,
     acheteurNom,
@@ -111,12 +111,19 @@ async function soinVendable(
   return { nom: prestation.nom, prixCentimes: prestation.prixCentimes };
 }
 
-// Prix du jour (ADR-0013) : le tarif moins la promotion en cours, calculé en
-// base par prix_du_jour, la même règle que pour les Réservations.
-async function prixDuJour(prixCentimes: number, prestationId: string): Promise<PrixDuJour> {
+// Prix du jour (ADR-0013) : le tarif moins la promotion en cours, ou le Code
+// promo s'il est meilleur (ADR-0016), calculé en base par prix_avec_code, la
+// même règle que pour les Réservations. Le code est compté au webhook.
+async function prixDuJour(prixCentimes: number, achat: AchatValide): Promise<PrixAvecCode> {
   const { data, error } = await createPublicClient()
-    .rpc("prix_du_jour", { p_prix_centimes: prixCentimes, p_prestation_id: prestationId })
-    .single<PrixDuJour>();
+    .rpc("prix_avec_code", {
+      p_prix_centimes: prixCentimes,
+      p_prestation_id: achat.prestationId,
+      p_code: achat.code ?? null,
+      p_email: achat.acheteurEmail,
+      p_telephone: achat.acheteurTelephone,
+    })
+    .single<PrixAvecCode>();
   if (error) throw error;
   return data;
 }
@@ -135,12 +142,15 @@ export async function demarrerAchatCarteCadeau(input: AchatCarteInput): Promise<
   const soin = await soinVendable(achat.prestationId, achat.varianteId);
   if ("erreur" in soin) return soin;
 
-  let prix: PrixDuJour;
+  let prix: PrixAvecCode;
   try {
-    prix = await prixDuJour(soin.prixCentimes, achat.prestationId);
+    prix = await prixDuJour(soin.prixCentimes, achat);
   } catch (erreur) {
     console.error("[carte cadeau] prix du jour illisible", erreur);
     return { erreur: "Le paiement n'a pas pu démarrer. Merci de réessayer dans un instant." };
+  }
+  if (prix.refus !== null && prix.refus !== "offre_en_cours_meilleure") {
+    return { erreur: messageRefusCode(prix.refus, soin.nom) };
   }
   if (prix.prix_centimes < PRIX_MIN_CENTIMES) {
     return { erreur: "Ce soin n'est pas disponible en carte cadeau." };

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import CodePromoAdmin, { type CodeAdmin } from "@/components/admin/CodePromoAdmin";
 import Modal from "@/components/admin/Modal";
 import ChoixCreneau from "@/components/admin/ChoixCreneau";
 import {
@@ -61,11 +62,15 @@ export default function NouvelleReservation({
   const [envoi, setEnvoi] = useState(false);
   const [erreur, setErreur] = useState("");
   const [creee, setCreee] = useState("");
+  // Code promo vérifié (ADR-0016), pour le soin et la Variante vérifiés.
+  const [codePromo, setCodePromo] = useState<{ pour: string; valeur: CodeAdmin } | null>(null);
 
   const soin = groupes.flatMap((g) => g.soins).find((s) => s.id === prestationId);
   const aVariantes = (soin?.variantes.length ?? 0) > 0;
   const soinComplet = soin !== undefined && (!aVariantes || varianteId !== "");
   const contactManquant = email.trim() === "" && telephone.trim() === "";
+  const cleSoin = `${prestationId}|${aVariantes ? varianteId : ""}`;
+  const codeApplique = codePromo?.pour === cleSoin ? codePromo.valeur : null;
 
   async function chargerCreneaux(p: string, v: string, j: string) {
     setHeure("");
@@ -116,6 +121,8 @@ export default function NouvelleReservation({
       email,
       telephone,
       reponses: reponsesAEnvoyer(reponses),
+      code: codeApplique?.code,
+      forcerCode: codeApplique?.forcer ?? false,
     });
     setEnvoi(false);
     if (resultat.conflit) {
@@ -242,6 +249,18 @@ export default function NouvelleReservation({
           Email ou téléphone, au moins l&apos;un des deux. Avec un email, le client reçoit la
           confirmation et l&apos;invitation agenda ; sans email, rien ne part.
         </p>
+
+        {soinComplet && (
+          <CodePromoAdmin
+            key={cleSoin}
+            prestationId={prestationId}
+            varianteId={aVariantes ? varianteId : null}
+            email={email}
+            telephone={telephone}
+            onChange={(valeur) => setCodePromo(valeur ? { pour: cleSoin, valeur } : null)}
+            classeChamp={CHAMP}
+          />
+        )}
 
         {soin && soin.questions.length > 0 && (
           <fieldset>

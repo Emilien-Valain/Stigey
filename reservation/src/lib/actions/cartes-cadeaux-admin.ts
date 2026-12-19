@@ -1,5 +1,6 @@
 "use server";
 
+import { lireCodeAdmin, messageRefusCode, refusDeLErreur } from "@/lib/promotion/code";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { estPraticienneConnectee } from "@/lib/supabase/praticienne";
@@ -211,6 +212,8 @@ export async function vendreCarteAuSalon(input: unknown): Promise<ResultatVente>
   const telephone =
     typeof brut.acheteurTelephone === "string" ? brut.acheteurTelephone.trim().slice(0, 30) : "";
 
+  const { code, forcer } = lireCodeAdmin(brut);
+
   const { data, error } = await supabase
     .rpc("creer_carte_salon", {
       p_prestation_id: brut.prestationId,
@@ -220,9 +223,14 @@ export async function vendreCarteAuSalon(input: unknown): Promise<ResultatVente>
       p_acheteur_telephone: telephone || null,
       p_beneficiaire_nom: beneficiaireNom,
       p_offert_par: offertPar,
+      p_code: code,
+      p_forcer: forcer,
     })
     .single<{ id: string; numero: string }>();
-  if (error) return { error: messageVente(error.message ?? "") };
+  if (error) {
+    const refus = refusDeLErreur(error);
+    return { error: refus !== null ? messageRefusCode(refus) : messageVente(error.message ?? "") };
+  }
 
   // Un email saisi au salon : la carte y part tout de suite. La vente reste
   // enregistrée même si l'envoi échoue (l'écran le dit, et propose de réessayer).

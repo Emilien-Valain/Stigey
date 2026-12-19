@@ -17,7 +17,7 @@ export type LigneCarteCadeau = {
   prix_centimes: number;
   prix_initial_centimes: number | null;
   promotion_id: string | null;
-  promotions: { nom: string } | null;
+  promotions: { nom: string; code: string | null } | null;
   acheteur_nom: string;
   acheteur_email: string | null;
   acheteur_telephone: string | null;
@@ -32,7 +32,7 @@ export type LigneCarteCadeau = {
 };
 
 const COLONNES =
-  "id, numero, prestation_id, variante_id, soin_nom, duree_minutes, prix_centimes, prix_initial_centimes, promotion_id, promotions(nom), acheteur_nom, acheteur_email, acheteur_telephone, beneficiaire_nom, offert_par, valable_jusqu_au, origine, etat, reservation_id, created_at, carte_envoyee_le";
+  "id, numero, prestation_id, variante_id, soin_nom, duree_minutes, prix_centimes, prix_initial_centimes, promotion_id, promotions(nom, code), acheteur_nom, acheteur_email, acheteur_telephone, beneficiaire_nom, offert_par, valable_jusqu_au, origine, etat, reservation_id, created_at, carte_envoyee_le";
 
 export function versCarteCadeau(ligne: LigneCarteCadeau): CarteCadeau {
   return {
@@ -46,6 +46,7 @@ export function versCarteCadeau(ligne: LigneCarteCadeau): CarteCadeau {
     prixInitialCentimes: ligne.prix_initial_centimes,
     promotionId: ligne.promotion_id,
     promotionNom: ligne.promotions?.nom ?? null,
+    promotionCode: ligne.promotions?.code ?? null,
     acheteurNom: ligne.acheteur_nom,
     acheteurEmail: ligne.acheteur_email,
     acheteurTelephone: ligne.acheteur_telephone,

@@ -24,6 +24,9 @@ import type { Slot } from "@/lib/creneaux";
 import { emailValide } from "@/lib/validation";
 import { libelleSoin, prixLabel } from "@/lib/format";
 import { PastillePromotion, Prix } from "@/components/Prix";
+import ChampCodePromo from "@/components/ChampCodePromo";
+import { verifierCodePromo } from "@/lib/actions/codes-promo";
+import type { VerificationCode } from "@/lib/promotion/code";
 import ChampsQuestionnaire from "@/components/ChampsQuestionnaire";
 import {
   QUESTIONNAIRE_A_RECHARGER,
@@ -41,6 +44,7 @@ export default function ReservationFlow({
   ouvertureMois,
   joursBloques,
   soinInitialId,
+  codeInitial,
   carteCadeau = false,
 }: {
   categories: Categorie[];
@@ -56,6 +60,9 @@ export default function ReservationFlow({
   // Soin présélectionné depuis une carte (?soin=<id>). Inconnu ou inactif :
   // ignoré, le tunnel démarre normalement à l'étape 1.
   soinInitialId?: string;
+  // Code promo du lien partagé (?code=NOEL20), appliqué en arrivant aux
+  // coordonnées (ADR-0016).
+  codeInitial?: string;
 }) {
   const soinInitial = prestations.find((p) => p.id === soinInitialId);
   // Soin simple : directement au créneau. À variantes : l'étape 1 affiche le
@@ -82,6 +89,10 @@ export default function ReservationFlow({
   const [slotsLoading, setSlotsLoading] = useState(false);
   const [envoi, setEnvoi] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
+  const [code, setCode] = useState(codeInitial ?? "");
+  // Résultat de la vérification, pour le soin (et la Variante) vérifié.
+  const [verification, setVerification] = useState<{ pour: string; resultat: VerificationCode } | null>(null);
+  const [codeEnCours, setCodeEnCours] = useState(false);
   // Invitation calendrier de la Réservation confirmée (« Ajouter à mon agenda »).
   const [ics, setIcs] = useState<string | null>(null);
 
@@ -121,19 +132,50 @@ export default function ReservationFlow({
   // Durée, prix et nom effectivement réservés : ceux de la Variante choisie,
   // sinon ceux de la Prestation simple.
   const soinNom = soin ? libelleSoin(soin.nom, variante?.nom) : "";
-  // Prix du jour : réduit et prix initial barré pendant une Promotion.
+  // Un code vérifié ne vaut que pour le soin et la Variante vérifiés.
+  const cleSoin = `${soinId ?? ""}|${varianteId ?? ""}`;
+  const verifCourante = verification?.pour === cleSoin ? verification.resultat : null;
+  const codeApplique = verifCourante?.ok ? verifCourante : null;
+  // Prix du jour : réduit et prix initial barré pendant une Promotion, ou
+  // avec le code promo appliqué.
   const soinMeta = soin ? (
     <>
       {variante?.duree ?? soin.duree} ·{" "}
       <Prix
         prix={
-          variante
-            ? prixAfficheTarif(variante.prixCentimes, soin.promotion, prixLabel)
-            : prixAffichePrestation(soin, soin.promotion, prixLabel)
+          codeApplique
+            ? {
+                prefixe: null,
+                prix: prixLabel(codeApplique.prixCentimes),
+                prixInitial: prixLabel(codeApplique.prixInitialCentimes),
+              }
+            : variante
+              ? prixAfficheTarif(variante.prixCentimes, soin.promotion, prixLabel)
+              : prixAffichePrestation(soin, soin.promotion, prixLabel)
         }
       />
     </>
   ) : null;
+
+  async function appliquerCode(valeur = code) {
+    if (!soinId || !valeur.trim()) return;
+    const pour = cleSoin;
+    setCodeEnCours(true);
+    const resultat = await verifierCodePromo({
+      prestationId: soinId,
+      varianteId,
+      code: valeur,
+      email: email.trim() || undefined,
+      telephone: tel.trim() || undefined,
+    });
+    setCodeEnCours(false);
+    setVerification({ pour, resultat });
+  }
+
+  function retirerCode() {
+    setCode("");
+    setVerification(null);
+  }
   const choixVarianteEnCours = !!soin && soin.variantes.length > 0 && !variante;
   const groupes = grouperParCategorie(categories, prestations, {
     masquerVides: true,
@@ -208,6 +250,8 @@ export default function ReservationFlow({
     setReponses({});
     setErreur(null);
     setIcs(null);
+    setCode("");
+    setVerification(null);
   }
 
   async function confirmer() {
@@ -237,6 +281,7 @@ export default function ReservationFlow({
             .map((q) => [q.id, reponses[q.id]]),
         ),
       ),
+      code: codeApplique?.code,
     });
     setEnvoi(false);
 
@@ -260,6 +305,11 @@ export default function ReservationFlow({
       )
         .then(setSlots)
         .finally(() => setSlotsLoading(false));
+    } else if (resultat.codeRefuse) {
+      // Refusé à la création (ex. déjà utilisé avec cet email) : le code est
+      // retiré, la cliente peut confirmer sans.
+      setVerification({ pour: cleSoin, resultat: { ok: false, refus: null, message: resultat.erreur } });
+      setErreur(`${resultat.erreur} Vous pouvez confirmer sans le code.`);
     } else if (resultat.erreur === QUESTIONNAIRE_A_RECHARGER) {
       setErreur(QUESTIONNAIRE_A_RECHARGER);
     } else {
@@ -625,7 +675,12 @@ export default function ReservationFlow({
                     <button
                       type="button"
                       disabled={!step2Ok}
-                      onClick={() => step2Ok && setStep(3)}
+                      onClick={() => {
+                        if (!step2Ok) return;
+                        setStep(3);
+                        // Lien partagé : le code s'applique en arrivant ici.
+                        if (code.trim() && !verifCourante) void appliquerCode();
+                      }}
                       className={`w-full rounded-full py-4 font-sans text-[13px] font-bold tracking-[0.06em] transition-all duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brownred ${
                         step2Ok
                           ? "bg-coffee text-ivory hover:brightness-110 hover:shadow-[0_10px_24px_-12px_rgba(32,10,9,0.55)] active:scale-[0.98]"
@@ -713,6 +768,20 @@ export default function ReservationFlow({
                       />
                     </label>
                   </div>
+
+                  <ChampCodePromo
+                    code={code}
+                    onCode={(c) => {
+                      setCode(c);
+                      if (verifCourante && !verifCourante.ok) setVerification(null);
+                    }}
+                    applique={codeApplique}
+                    message={verifCourante && !verifCourante.ok ? verifCourante.message : null}
+                    enCours={codeEnCours}
+                    onAppliquer={() => void appliquerCode()}
+                    onRetirer={retirerCode}
+                    className="mt-4 md:mt-5 md:max-w-[560px]"
+                  />
 
                   {questions.length > 0 && (
                     <section

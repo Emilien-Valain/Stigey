@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import CodePromoAdmin, { type CodeAdmin } from "@/components/admin/CodePromoAdmin";
 import Modal from "@/components/admin/Modal";
 import {
   BandeauEmailNonDelivre,
@@ -744,6 +745,12 @@ function VenteModal({
   const [statut, setStatut] = useState<StatutEmail>("sans_email");
 
   const soin = soins.find((s) => s.id === prestationId);
+  const aVariantes = !!soin && soin.variantes.length > 0;
+  const soinComplet = !!soin && (!aVariantes || varianteId !== "");
+  // Code promo vérifié (ADR-0016) ; le client = l'acheteur.
+  const cleSoin = `${prestationId}|${aVariantes ? varianteId : ""}`;
+  const [codePromo, setCodePromo] = useState<{ pour: string; valeur: CodeAdmin } | null>(null);
+  const codeApplique = codePromo?.pour === cleSoin ? codePromo.valeur : null;
 
   async function vendre(e: React.FormEvent) {
     e.preventDefault();
@@ -757,6 +764,8 @@ function VenteModal({
       acheteurTelephone: acheteurTelephone || null,
       beneficiaireNom,
       offertPar: offertPar ?? acheteurNom,
+      code: codeApplique?.code,
+      forcerCode: codeApplique?.forcer ?? false,
     };
     if (paiement === "en_ligne") {
       const commande = await envoyerLienPaiementCarte(saisie);
@@ -979,6 +988,17 @@ function VenteModal({
             />
           </Champ>
         </div>
+        {soinComplet && (
+          <CodePromoAdmin
+            key={cleSoin}
+            prestationId={prestationId}
+            varianteId={aVariantes ? varianteId : null}
+            email={acheteurEmail}
+            telephone={acheteurTelephone}
+            onChange={(valeur) => setCodePromo(valeur ? { pour: cleSoin, valeur } : null)}
+            classeChamp={CHAMP_SAISIE}
+          />
+        )}
         <Champ label="Pour (bénéficiaire)">
           <input
             required

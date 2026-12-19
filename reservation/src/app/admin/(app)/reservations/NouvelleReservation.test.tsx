@@ -118,6 +118,8 @@ describe("Nouvelle réservation", () => {
       email: "",
       telephone: "06 33 81 29 54",
       reponses: {},
+      code: undefined,
+      forcerCode: false,
     });
     expect((await screen.findByRole("status")).textContent).toMatch(/prévenir le client par téléphone/);
   });

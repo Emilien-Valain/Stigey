@@ -1,5 +1,6 @@
 "use server";
 
+import { lireCodeAdmin, messageRefusCode, refusDeLErreur } from "@/lib/promotion/code";
 import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
@@ -89,6 +90,8 @@ export async function envoyerLienPaiementCarte(input: unknown): Promise<Resultat
   const telephone =
     typeof brut.acheteurTelephone === "string" ? brut.acheteurTelephone.trim().slice(0, 30) : "";
 
+  const { code, forcer } = lireCodeAdmin(brut);
+
   const { data, error } = await supabase
     .rpc("creer_commande_carte", {
       p_jeton: randomBytes(24).toString("base64url"),
@@ -99,9 +102,14 @@ export async function envoyerLienPaiementCarte(input: unknown): Promise<Resultat
       p_acheteur_telephone: telephone || null,
       p_beneficiaire_nom: beneficiaireNom,
       p_offert_par: offertPar,
+      p_code: code,
+      p_forcer: forcer,
     })
     .single<{ id: string }>();
-  if (error) return { error: messageCommande(error.message ?? "") };
+  if (error) {
+    const refus = refusDeLErreur(error);
+    return { error: refus !== null ? messageRefusCode(refus) : messageCommande(error.message ?? "") };
+  }
 
   const commande = await getCommandeCarte(data.id, supabase);
   if (!commande) return { error: MESSAGE_GENERIQUE };

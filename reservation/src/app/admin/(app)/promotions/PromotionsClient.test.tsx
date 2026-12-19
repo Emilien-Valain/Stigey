@@ -44,6 +44,10 @@ function promo(surcharges: Partial<PromotionItem> = {}): PromotionItem {
     statut: "en_cours",
     nbReservations: 0,
     nbCartes: 0,
+    code: null,
+    plafond: null,
+    uneFoisParClient: true,
+    utilisations: 0,
     ...surcharges,
   };
 }
@@ -129,6 +133,9 @@ describe("formulaire", () => {
       debut: "2027-01-10",
       fin: "2027-01-31",
       prestationIds: ["p1", "p2"],
+      code: null,
+      plafond: null,
+      uneFoisParClient: true,
     });
   });
 
@@ -174,5 +181,43 @@ describe("formulaire", () => {
     await userEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
     expect(screen.getByRole("alert").textContent).toContain("Soldes");
     expect(screen.getByText("Modifier la promotion")).toBeTruthy();
+  });
+});
+
+describe("code promo (ADR-0016)", () => {
+  it("carte : code, compteur, une fois par client, lien à copier", async () => {
+    const writeText = vi.fn(async () => {});
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    afficher([promo({ code: "NOEL20", plafond: 20, utilisations: 12 })]);
+    const carte = screen.getByRole("article", { name: "Offre de janvier" });
+    expect(carte.textContent).toContain("Code NOEL20 · 12 / 20 utilisations");
+    expect(carte.textContent).toContain("une fois par client");
+
+    await userEvent.click(screen.getByRole("button", { name: "Copier le lien du code NOEL20" }));
+    expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/reservation?code=NOEL20`);
+    expect(screen.getByRole("button", { name: "Copier le lien du code NOEL20" }).textContent).toBe("Lien copié");
+  });
+
+  it("formulaire : code en majuscules, plafond, case décochée ; pas de nom public", async () => {
+    afficher([]);
+    await userEvent.click(screen.getByRole("button", { name: "Nouvelle promotion" }));
+    await userEvent.type(screen.getByLabelText("Nom"), "Instagram");
+    await userEvent.type(screen.getByLabelText("Code promo (facultatif)"), "insta 10");
+    expect(screen.queryByText("Afficher le nom sur le site")).toBeNull();
+    await userEvent.type(screen.getByLabelText("Nombre d'utilisations (vide = illimité)"), "50");
+    await userEvent.click(screen.getByLabelText("Une fois par client (même email ou même téléphone)"));
+    await userEvent.type(screen.getByLabelText("Fin (incluse)"), "2027-01-31");
+    await userEvent.click(screen.getByRole("checkbox", { name: "Diagnostic" }));
+    await userEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+    expect(enregistrerPromotion).toHaveBeenCalledWith(
+      expect.objectContaining({ code: "INSTA10", plafond: 50, uneFoisParClient: false, nomPublic: false }),
+    );
+  });
+
+  it("code déjà utilisé : champ verrouillé", async () => {
+    afficher([promo({ code: "NOEL20", nbReservations: 1 })]);
+    await userEvent.click(screen.getByRole("button", { name: "Modifier Offre de janvier" }));
+    expect((screen.getByLabelText("Code promo (facultatif)") as HTMLInputElement).disabled).toBe(true);
+    expect(screen.getByText("Ce code a déjà servi : il ne peut plus changer.")).toBeTruthy();
   });
 });

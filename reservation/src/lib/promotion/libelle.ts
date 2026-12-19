@@ -6,14 +6,21 @@ import { prixReduitCentimes } from "@/lib/promotion/types";
 // Prix figé d'une Réservation ou d'une Carte cadeau :
 // « 32 € (au lieu de 40 €, Offre de janvier) ». Sans prix initial : « 32 € ».
 // Promotion supprimée depuis : le prix initial reste, sans nom.
+// Avec un Code promo (ADR-0016) : « 32 € (au lieu de 40 €, Instagram, code
+// INSTA10) ».
 export function prixFigeLabel(
   prixCentimes: number,
   prixInitialCentimes: number | null,
   promotionNom: string | null,
+  code: string | null = null,
 ): string {
   const prix = prixLabel(prixCentimes);
   if (prixInitialCentimes === null) return prix;
-  const details = [`au lieu de ${prixLabel(prixInitialCentimes)}`, promotionNom].filter(Boolean);
+  const details = [
+    `au lieu de ${prixLabel(prixInitialCentimes)}`,
+    promotionNom,
+    code ? `code ${code}` : null,
+  ].filter(Boolean);
   return `${prix} (${details.join(", ")})`;
 }
 

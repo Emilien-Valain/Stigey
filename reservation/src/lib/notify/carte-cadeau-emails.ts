@@ -1,6 +1,7 @@
 import type { CarteCadeau } from "@/lib/carte-cadeau/types";
 import type { CommandeCarte } from "@/lib/data/commandes-cartes";
 import { dureeLabel, prixLabel } from "@/lib/format";
+import { prixFigeLabel } from "@/lib/promotion/libelle";
 import { versTagsResend, type TagsEmail } from "@/lib/emails-non-delivres/regles";
 import {
   getResendClient,
@@ -140,7 +141,11 @@ export async function envoyerNotificationCarteVendue(carte: CarteCadeau): Promis
     subject: `Nouvelle carte cadeau vendue — ${carte.numero}`,
     html: emailShell(`
       <p>Bonjour ${praticienneNom().split(" ")[0]},</p>
-      <p>Une nouvelle carte cadeau vient d'être vendue (${prixLabel(carte.prixCentimes)}) :</p>
+      <p>Une nouvelle carte cadeau vient d'être vendue (${echapper(
+        carte.promotionCode
+          ? prixFigeLabel(carte.prixCentimes, carte.prixInitialCentimes, null, carte.promotionCode)
+          : prixLabel(carte.prixCentimes),
+      )}) :</p>
       ${recapitulatif(carte)}
       <p style="margin:0;color:${CLAY};font-size:13px;">Acheteur</p>
       <p style="margin:0;">${acheteur}</p>

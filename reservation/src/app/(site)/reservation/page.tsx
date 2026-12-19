@@ -12,9 +12,9 @@ export const metadata: Metadata = {
 export default async function ReservationPage({
   searchParams,
 }: {
-  searchParams: Promise<{ soin?: string | string[] }>;
+  searchParams: Promise<{ soin?: string | string[]; code?: string | string[] }>;
 }) {
-  const { soin } = await searchParams;
+  const { soin, code } = await searchParams;
   const [categories, prestations, joursOuverts, ouverture] = await Promise.all([
     getCategories(),
     getPrestations(),
@@ -48,6 +48,7 @@ export default async function ReservationPage({
           ouvertureMois={ouverture.ouvertureMois}
           joursBloques={ouverture.joursBloques}
           soinInitialId={typeof soin === "string" ? soin : undefined}
+          codeInitial={typeof code === "string" ? code.slice(0, 30).toUpperCase() : undefined}
           carteCadeau={venteEnLigneOuverte()}
         />
       </div>

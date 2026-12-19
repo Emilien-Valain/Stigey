@@ -42,11 +42,21 @@ _Avoid_: Badge, promo, star, favori
 Une réduction en pourcentage que la praticienne applique à une liste de
 Prestations (toutes leurs Variantes), entre une date de début et une date de fin.
 Les dates sont comparées au jour où l'on réserve ou achète, pas à la date du soin.
-Appliquée automatiquement (pas de code) aux Réservations et aux Cartes cadeaux ;
-prix arrondi à l'euro inférieur, affiché barré sur le site. Une Prestation est dans
-au plus une Promotion à une date donnée. Le prix réduit est figé sur la Réservation
-ou la Carte, avec le prix initial. Distincte de la Mise en avant. Voir ADR-0013.
-_Avoid_: Promo, remise, réduction, soldes, code promo
+Sans **Code promo**, appliquée automatiquement aux Réservations et aux Cartes
+cadeaux et affichée barrée sur le site ; prix arrondi à l'euro inférieur. Une
+Prestation est dans au plus une Promotion automatique à une date donnée. Le prix
+réduit est figé sur la Réservation ou la Carte, avec le prix initial. Distincte de
+la Mise en avant. Voir ADR-0013.
+_Avoid_: Promo, remise, réduction, soldes
+
+**Code promo**:
+Le code facultatif d'une Promotion (« NOEL20 », insensible à la casse). Avec un
+code, la Promotion n'est pas affichée sur le site et ne s'applique que si on le
+saisit (tunnel, Carte cadeau, admin). Plafond total facultatif, une fois par
+client par défaut (même email ou même téléphone). Une Annulation rend
+l'utilisation, un No-show la consomme. Pas de cumul : le meilleur pourcentage
+entre le code et la Promotion automatique s'applique. Voir ADR-0016.
+_Avoid_: Coupon, bon de réduction, voucher
 
 **Questionnaire**:
 Les questions qu'une Prestation pose à la cliente quand elle la réserve (ex.

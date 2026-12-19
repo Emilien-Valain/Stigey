@@ -51,7 +51,7 @@ function toItem(
     prix:
       r.prixCentimes === null
         ? ""
-        : prixFigeLabel(r.prixCentimes, r.prixInitialCentimes, r.promotionNom),
+        : prixFigeLabel(r.prixCentimes, r.prixInitialCentimes, r.promotionNom, r.promotionCode),
     promotionId: r.promotionId ?? "",
     promotion: r.promotionNom ?? "",
     carteCadeau: r.carteCadeauNumero ? `Carte cadeau ${r.carteCadeauNumero}` : "",

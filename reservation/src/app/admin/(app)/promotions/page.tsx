@@ -14,6 +14,9 @@ type Row = {
   pourcentage: number;
   debut: string;
   fin: string;
+  code: string | null;
+  plafond: number | null;
+  une_fois_par_client: boolean;
   promotions_prestations: { prestation_id: string; prestations: { nom: string } | null }[];
   reservations: { count: number }[];
   cartes_cadeaux: { count: number }[];
@@ -29,16 +32,32 @@ export default async function PromotionsPage() {
     supabase
       .from("promotions")
       .select(
-        "id, nom, nom_public, pourcentage, debut, fin, promotions_prestations(prestation_id, prestations(nom)), reservations(count), cartes_cadeaux(count)",
+        "id, nom, nom_public, pourcentage, debut, fin, code, plafond, une_fois_par_client, promotions_prestations(prestation_id, prestations(nom)), reservations(count), cartes_cadeaux(count)",
       )
       .order("debut", { ascending: false }),
     getCategories(),
     getPrestations(),
   ]);
   if (error) throw error;
+  const rows = data as unknown as Row[];
+
+  // Utilisations d'un code (ADR-0016) : Réservations non annulées et Cartes
+  // non remboursées, la règle du plafond. Peu de codes : un appel chacun.
+  const utilisations = new Map<string, number>();
+  await Promise.all(
+    rows
+      .filter((r) => r.code !== null)
+      .map(async (r) => {
+        const { data: n, error: e } = await supabase.rpc("utilisations_promotion", {
+          p_promotion_id: r.id,
+        });
+        if (e) throw e;
+        utilisations.set(r.id, n as number);
+      }),
+  );
 
   const aujourdhui = aujourdhuiAParis();
-  const promotions: PromotionItem[] = (data as unknown as Row[])
+  const promotions: PromotionItem[] = rows
     .map((r) => ({
       id: r.id,
       nom: r.nom,
@@ -47,6 +66,10 @@ export default async function PromotionsPage() {
       debut: r.debut,
       fin: r.fin,
       prestationIds: r.promotions_prestations.map((l) => l.prestation_id),
+      code: r.code,
+      plafond: r.plafond,
+      uneFoisParClient: r.une_fois_par_client,
+      utilisations: utilisations.get(r.id) ?? 0,
       soins: r.promotions_prestations.map((l) => l.prestations?.nom ?? "Soin supprimé"),
       periode:
         r.debut === r.fin

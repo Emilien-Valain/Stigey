@@ -213,6 +213,23 @@ describe("demarrerAchatCarteCadeau", () => {
     expect(params.metadata).toMatchObject({ promotion_id: promotions[1], prix_initial_centimes: "8000" });
   });
 
+  it("code promo (ADR-0016) : prix réduit envoyé à Stripe, code dans les métadonnées", async () => {
+    const code = `C${randomUUID().slice(0, 8).toUpperCase()}`;
+    const id = await promotion(simple, 30);
+    await db.query(`update promotions set code = $1 where id = $2`, [code, id]);
+
+    await demarrerAchatCarteCadeau(achat({ code: code.toLowerCase() }));
+    const params = creerSession.mock.calls[0][0];
+    expect(params.line_items[0].price_data.unit_amount).toBe(3100);
+    expect(params.metadata).toMatchObject({ promotion_id: id, prix_initial_centimes: "4500" });
+  });
+
+  it("code promo refusé : message, pas de paiement", async () => {
+    const resultat = await demarrerAchatCarteCadeau(achat({ code: "NEXISTEPAS" }));
+    expect(resultat).toEqual({ erreur: "Ce code n'existe pas. Vérifiez l'orthographe." });
+    expect(creerSession).not.toHaveBeenCalled();
+  });
+
   it("refuse un prix réduit sous le minimum Stripe", async () => {
     const resultat = await demarrerAchatCarteCadeau(achat({ prestationId: presqueGratuit }));
 

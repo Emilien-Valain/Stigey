@@ -48,7 +48,7 @@ export default async function CartesCadeauxPage() {
       id: c.id,
       numero: c.numero,
       soin: c.soinNom,
-      prix: prixFigeLabel(c.prixCentimes, c.prixInitialCentimes, c.promotionNom),
+      prix: prixFigeLabel(c.prixCentimes, c.prixInitialCentimes, c.promotionNom, c.promotionCode),
       beneficiaire: c.beneficiaireNom,
       offertPar: c.offertPar,
       acheteur: c.acheteurNom,

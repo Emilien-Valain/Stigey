@@ -18,6 +18,8 @@ import {
   validerReponses,
   type Reponses,
 } from "@/lib/questionnaire";
+import { messageRefusCode, refusDeLErreur } from "@/lib/promotion/code";
+import { prixFigeLabel } from "@/lib/promotion/libelle";
 
 function jourSemaineDe(jour: string): number {
   const [y, m, d] = jour.split("-").map(Number);
@@ -121,13 +123,15 @@ export type ReservationInput = {
   telephone: string;
   // Questionnaire de la Prestation (ADR-0014), par id de question.
   reponses?: Reponses;
+  // Code promo saisi (ADR-0016), revérifié en base.
+  code?: string;
 };
 
 export type ReservationResult =
   // ics : l'invitation de la confirmation, pour « Ajouter à mon agenda ».
   | { ok: true; jour: string; heure: string; ics: string }
   | { ok: false; conflit: true }
-  | { ok: false; conflit: false; erreur: string };
+  | { ok: false; conflit: false; erreur: string; codeRefuse?: true };
 
 // UUID de l'unique praticienne. Par défaut le seed local (voir
 // supabase/seed.sql) ; en production ce n'est pas le même utilisateur Auth,
@@ -154,6 +158,7 @@ export async function creerReservation(input: ReservationInput): Promise<Reserva
     p_telephone: input.telephone || null,
     p_variante_id: input.varianteId ?? null,
     p_reponses: reponses.valeur,
+    p_code: typeof input.code === "string" && input.code.trim() ? input.code.trim() : null,
   };
   let resultat = await supabase.rpc("creer_reservation", rpcArgs);
 
@@ -173,6 +178,10 @@ export async function creerReservation(input: ReservationInput): Promise<Reserva
     }
     if (estErreurQuestionnaire(error.message ?? "")) {
       return { ok: false, conflit: false, erreur: QUESTIONNAIRE_A_RECHARGER };
+    }
+    const refus = refusDeLErreur(error);
+    if (refus !== null) {
+      return { ok: false, conflit: false, erreur: messageRefusCode(refus), codeRefuse: true };
     }
     if (error.message?.includes("hors_calendrier")) {
       return {
@@ -195,6 +204,20 @@ export async function creerReservation(input: ReservationInput): Promise<Reserva
   // attend l'envoi avant de répondre, sinon un runtime serverless peut
   // couper la fonction avant qu'une promesse "en arrière-plan" n'ait fini
   // d'envoyer.
+  // Le code a-t-il gagné (ADR-0016) ? anon ne voit que les Promotions
+  // automatiques : une promotion figée qu'il ne voit pas est celle du code.
+  let prixAvecCode: string | null = null;
+  if (rpcArgs.p_code && data.promotion_id && data.prix_initial_centimes !== null) {
+    const { data: auto } = await supabase
+      .from("promotions")
+      .select("id")
+      .eq("id", data.promotion_id)
+      .maybeSingle();
+    if (!auto) {
+      prixAvecCode = prixFigeLabel(data.prix_centimes, data.prix_initial_centimes, null, rpcArgs.p_code.toUpperCase());
+    }
+  }
+
   const emailReservation = {
     id: data.id,
     jour: data.jour,
@@ -205,6 +228,7 @@ export async function creerReservation(input: ReservationInput): Promise<Reserva
     telephone: data.telephone,
     icsSequence: data.ics_sequence,
     prestationNom: libelleSoin(prestation?.nom ?? "", data.variante_nom),
+    prixAvecCode,
   };
   await Promise.all([
     envoyerConfirmation(emailReservation),

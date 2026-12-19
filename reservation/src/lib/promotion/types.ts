@@ -12,6 +12,10 @@ export type Promotion = {
   debut: string; // "YYYY-MM-DD", jour de Paris inclus
   fin: string; // "YYYY-MM-DD", jour de Paris inclus
   prestationIds: string[];
+  // Code promo (ADR-0016) : nul = Promotion automatique, affichée sur le site.
+  code: string | null;
+  plafond: number | null; // nul = illimité
+  uneFoisParClient: boolean;
 };
 
 // Formulaire de l'admin : sans id pour une création.

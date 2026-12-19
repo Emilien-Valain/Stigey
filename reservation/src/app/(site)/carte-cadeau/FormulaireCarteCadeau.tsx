@@ -12,6 +12,9 @@ import {
   type PrixAffiche,
 } from "@/lib/catalogue";
 import { demarrerAchatCarteCadeau } from "@/lib/actions/cartes-cadeaux-publiques";
+import { verifierCodePromo } from "@/lib/actions/codes-promo";
+import ChampCodePromo from "@/components/ChampCodePromo";
+import type { VerificationCode } from "@/lib/promotion/code";
 import { emailValide } from "@/lib/validation";
 import { dureeLabel, libelleSoin, prixLabel } from "@/lib/format";
 import type { PromotionEnCours } from "@/lib/promotion/types";
@@ -65,6 +68,10 @@ export default function FormulaireCarteCadeau({
   const [cgvAcceptees, setCgvAcceptees] = useState(false);
   const [erreurs, setErreurs] = useState<string[]>([]);
   const [envoi, setEnvoi] = useState(false);
+  // Code promo (ADR-0016) : vérifié pour un soin (et une Variante) précis.
+  const [code, setCode] = useState("");
+  const [verification, setVerification] = useState<{ pour: string; resultat: VerificationCode } | null>(null);
+  const [codeEnCours, setCodeEnCours] = useState(false);
 
   // Brouillon de l'onglet (retour d'annulation Stripe) : relu après le premier
   // rendu, pour que le HTML serveur et le client coïncident.
@@ -104,8 +111,34 @@ export default function FormulaireCarteCadeau({
   const prestation = prestations.find((p) => p.id === prestationId);
   const variante = prestation?.variantes.find((v) => v.id === varianteId);
   const tarif = prestation ? tarifDe(prestation, varianteId) : undefined;
-  // Prix du jour (réduit pendant une Promotion) : c'est lui qui sera payé.
-  const prixAPayer = tarif ? prixDuJourCentimes(tarif.prixCentimes, prestation?.promotion) : null;
+  const cleSoin = `${prestationId ?? ""}|${varianteId ?? ""}`;
+  const verifCourante = verification?.pour === cleSoin ? verification.resultat : null;
+  const codeApplique = verifCourante?.ok ? verifCourante : null;
+  // Prix du jour (réduit pendant une Promotion, ou avec le code) : c'est lui
+  // qui sera payé.
+  const prixAPayer = codeApplique
+    ? codeApplique.prixCentimes
+    : tarif
+      ? prixDuJourCentimes(tarif.prixCentimes, prestation?.promotion)
+      : null;
+
+  async function appliquerCode() {
+    if (!prestationId || !code.trim()) return;
+    const pour = cleSoin;
+    setCodeEnCours(true);
+    try {
+      const resultat = await verifierCodePromo({
+        prestationId,
+        varianteId,
+        code,
+        email: acheteurEmail.trim() || undefined,
+        telephone: acheteurTelephone.trim() || undefined,
+      });
+      setVerification({ pour, resultat });
+    } finally {
+      setCodeEnCours(false);
+    }
+  }
   const groupes = grouperParCategorie(categories, prestations, { masquerVides: true });
   const emailInvalide = acheteurEmail.trim().length > 0 && !emailValide(acheteurEmail);
 
@@ -140,6 +173,7 @@ export default function FormulaireCarteCadeau({
         beneficiaireNom: beneficiaireNom.trim(),
         offertPar: offertPar.trim(),
         cgvAcceptees,
+        code: codeApplique?.code ?? null,
       });
       if ("url" in resultat) {
         // Le bouton reste en « Redirection… » pendant le chargement de Stripe.
@@ -387,7 +421,17 @@ export default function FormulaireCarteCadeau({
                 <div className="mt-1.5 flex items-center gap-2 font-sans text-[11px] font-bold tracking-[0.14em] text-brownred uppercase md:mt-2">
                   <span>{dureeLabel(tarif.dureeMinutes)}</span>
                   <span className="h-[3px] w-[3px] rounded-full bg-sunflower" />
-                  <Prix prix={prixAfficheTarif(tarif.prixCentimes, prestation?.promotion, prixLabel)} />
+                  <Prix
+                    prix={
+                      codeApplique
+                        ? {
+                            prefixe: null,
+                            prix: prixLabel(codeApplique.prixCentimes),
+                            prixInitial: prixLabel(codeApplique.prixInitialCentimes),
+                          }
+                        : prixAfficheTarif(tarif.prixCentimes, prestation?.promotion, prixLabel)
+                    }
+                  />
                 </div>
               )}
               {prestation && <PastillePromotion promotion={prestation.promotion} className="mt-2" />}
@@ -409,6 +453,25 @@ export default function FormulaireCarteCadeau({
                   .
                 </li>
               </ul>
+
+              {prestation && (
+                <ChampCodePromo
+                  code={code}
+                  onCode={(c) => {
+                    setCode(c);
+                    if (verifCourante && !verifCourante.ok) setVerification(null);
+                  }}
+                  applique={codeApplique}
+                  message={verifCourante && !verifCourante.ok ? verifCourante.message : null}
+                  enCours={codeEnCours}
+                  onAppliquer={() => void appliquerCode()}
+                  onRetirer={() => {
+                    setCode("");
+                    setVerification(null);
+                  }}
+                  className="mt-4"
+                />
+              )}
 
               <button
                 type="submit"

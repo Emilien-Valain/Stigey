@@ -1,5 +1,7 @@
 "use server";
 
+import { lireCodeAdmin, messageRefusCode, refusDeLErreur } from "@/lib/promotion/code";
+import { prixFigeLabel } from "@/lib/promotion/libelle";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { calculerCreneaux } from "@/lib/creneaux";
@@ -353,6 +355,9 @@ type ReservationCreee = {
   telephone: string | null;
   ics_sequence: number;
   variante_nom: string | null;
+  prix_centimes: number;
+  prix_initial_centimes: number | null;
+  promotion_id: string | null;
 };
 
 export async function creerReservationAdmin(
@@ -380,6 +385,9 @@ export async function creerReservationAdmin(
   const reponses = validerReponses(brut.reponses);
   if (!reponses.ok) return { error: QUESTIONNAIRE_A_RECHARGER };
 
+  // Code promo (ADR-0016) ; forcerCode = « Appliquer quand même ».
+  const { code, forcer } = lireCodeAdmin(brut);
+
   const creer = () =>
     supabase
       .rpc("creer_reservation_admin", {
@@ -392,6 +400,8 @@ export async function creerReservationAdmin(
         p_email: contact.email,
         p_telephone: contact.telephone,
         p_reponses: reponses.valeur,
+        p_code: code,
+        p_forcer: forcer,
       })
       .single<ReservationCreee>();
 
@@ -403,6 +413,8 @@ export async function creerReservationAdmin(
   if (error) {
     if (error.code === "23P01") return { conflit: true };
     if (error.code === "23514") return { error: "Adresse email invalide." };
+    const refus = refusDeLErreur(error);
+    if (refus !== null) return { error: messageRefusCode(refus) };
     return { error: messageCreation(error.message ?? "") };
   }
 
@@ -413,6 +425,19 @@ export async function creerReservationAdmin(
     .select("nom")
     .eq("id", brut.prestationId)
     .single();
+
+  // Prix avec le Code promo (ADR-0016), s'il a gagné.
+  let prixAvecCode: string | null = null;
+  if (code && data.promotion_id && data.prix_initial_centimes !== null) {
+    const { data: promo } = await supabase
+      .from("promotions")
+      .select("code")
+      .eq("id", data.promotion_id)
+      .maybeSingle();
+    if (promo?.code) {
+      prixAvecCode = prixFigeLabel(data.prix_centimes, data.prix_initial_centimes, null, promo.code);
+    }
+  }
 
   // Pas de notification à la praticienne : c'est elle qui crée (ADR-0012).
   // Sans email, envoyerConfirmation ne fait rien. Best-effort mais attendu :
@@ -427,6 +452,7 @@ export async function creerReservationAdmin(
     telephone: data.telephone,
     icsSequence: data.ics_sequence,
     prestationNom: libelleSoin(prestation?.nom ?? "", data.variante_nom),
+    prixAvecCode,
   });
 
   return {};

@@ -164,6 +164,7 @@ describe("FormulaireCarteCadeau", () => {
       beneficiaireNom: "Mariam",
       offertPar: "Awa Diallo",
       cgvAcceptees: true,
+      code: null,
     });
     expect(rediriger).toHaveBeenCalledWith("https://checkout.stripe.com/c/pay/cs_test");
   });

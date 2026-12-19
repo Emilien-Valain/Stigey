@@ -17,6 +17,7 @@ export type CarteCadeau = {
   prixInitialCentimes: number | null;
   promotionId: string | null;
   promotionNom: string | null;
+  promotionCode: string | null; // Code promo (ADR-0016)
   acheteurNom: string;
   acheteurEmail: string | null;
   acheteurTelephone: string | null;
@@ -46,4 +47,6 @@ export type AchatCarteInput = {
   beneficiaireNom: string;
   offertPar: string;
   cgvAcceptees: boolean;
+  // Code promo saisi (ADR-0016) ; le client = l'acheteur.
+  code?: string | null;
 };

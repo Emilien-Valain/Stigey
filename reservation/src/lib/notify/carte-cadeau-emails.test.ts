@@ -31,6 +31,7 @@ const carte: CarteCadeau = {
   prixInitialCentimes: null,
   promotionId: null,
   promotionNom: null,
+  promotionCode: null,
   acheteurNom: "Awa Diallo",
   acheteurEmail: "awa@exemple.fr",
   acheteurTelephone: "06 00 00 00 00",

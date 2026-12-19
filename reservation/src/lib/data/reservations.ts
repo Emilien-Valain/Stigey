@@ -32,6 +32,7 @@ export type ReservationAvecPrestation = {
   prixInitialCentimes: number | null;
   promotionId: string | null;
   promotionNom: string | null;
+  promotionCode: string | null; // Code promo (ADR-0016)
   // Réponses au Questionnaire, figées à la réservation (ADR-0014).
   reponses: ReponseFigee[];
 };
@@ -52,12 +53,12 @@ type Row = {
   promotion_id: string | null;
   prestations: { nom: string } | null;
   cartes_cadeaux: { numero: string } | null;
-  promotions: { nom: string } | null;
+  promotions: { nom: string; code: string | null } | null;
   reponses: ReponseFigee[];
 };
 
 const SELECT =
-  "id, jour, heure_debut, heure_fin, nom, email, telephone, statut, origine, variante_nom, prix_centimes, prix_initial_centimes, promotion_id, reponses, prestations(nom), cartes_cadeaux(numero), promotions(nom)";
+  "id, jour, heure_debut, heure_fin, nom, email, telephone, statut, origine, variante_nom, prix_centimes, prix_initial_centimes, promotion_id, reponses, prestations(nom), cartes_cadeaux(numero), promotions(nom, code)";
 
 function toReservation(row: Row): ReservationAvecPrestation {
   return {
@@ -80,6 +81,7 @@ function toReservation(row: Row): ReservationAvecPrestation {
     prixInitialCentimes: row.prix_initial_centimes,
     promotionId: row.promotion_id,
     promotionNom: row.promotions?.nom ?? null,
+    promotionCode: row.promotions?.code ?? null,
     reponses: row.reponses,
   };
 }
