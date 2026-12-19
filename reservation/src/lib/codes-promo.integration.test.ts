@@ -13,6 +13,10 @@ import { jourDeTest } from "@/lib/jour-de-test";
 const CONNECTION_STRING = "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
 const PRATICIENNE_ID = "11111111-1111-4111-8111-111111111111";
 const JOUR_SOIN = jourDeTest(73); // date de soin hors seed, dédiée à ce fichier
+// Codes uniques par exécution : un code est unique en base, même expiré, et la
+// praticienne a pu créer « NOEL20 » dans sa base locale.
+const S = Math.random().toString(36).slice(2, 8).toUpperCase();
+const NOEL20 = `NOEL20${S}`;
 
 let client: Client;
 
@@ -99,7 +103,7 @@ async function enregistrer(donnees: DonneesPromotion) {
 
 async function promoACode(soins: Soins, donnees: DonneesPromotion = {}) {
   return enregistrer({
-    code: "NOEL20",
+    code: NOEL20,
     debut: await jourParis(-1),
     fin: await jourParis(1),
     prestation_ids: [soins.simple],
@@ -188,12 +192,12 @@ describe("prix_avec_code()", () => {
   it("applique le pourcentage, insensible à la casse", async () => {
     const soins = await creerSoins();
     const promo = await promoACode(soins);
-    expect(await prixAvecCode(soins.simple, " noel20 ")).toEqual({
+    expect(await prixAvecCode(soins.simple, ` ${NOEL20.toLowerCase()} `)).toEqual({
       prix_centimes: 3200,
       prix_initial_centimes: 4000,
       promotion_id: promo.id,
       pourcentage: 20,
-      code: "NOEL20",
+      code: NOEL20,
       refus: null,
     });
   });
@@ -207,54 +211,54 @@ describe("prix_avec_code()", () => {
   it("donne la raison du refus", async () => {
     const soins = await creerSoins();
     await promoACode(soins);
-    await promoACode(soins, { code: "FUTUR", debut: await jourParis(2), fin: await jourParis(5) });
-    await promoACode(soins, { code: "PASSE", debut: await jourParis(-5), fin: await jourParis(-2) });
+    await promoACode(soins, { code: `FUTUR${S}`, debut: await jourParis(2), fin: await jourParis(5) });
+    await promoACode(soins, { code: `PASSE${S}`, debut: await jourParis(-5), fin: await jourParis(-2) });
 
-    expect((await prixAvecCode(soins.simple, "INCONNU")).refus).toBe("code_inconnu");
-    expect((await prixAvecCode(soins.autre, "NOEL20")).refus).toBe("code_hors_soin");
-    expect((await prixAvecCode(soins.simple, "FUTUR")).refus).toBe("code_pas_commence");
-    expect((await prixAvecCode(soins.simple, "PASSE")).refus).toBe("code_expire");
-    expect((await prixAvecCode(soins.simple, "PASSE")).prix_centimes).toBe(4000);
+    expect((await prixAvecCode(soins.simple, `INCONNU${S}`)).refus).toBe("code_inconnu");
+    expect((await prixAvecCode(soins.autre, NOEL20)).refus).toBe("code_hors_soin");
+    expect((await prixAvecCode(soins.simple, `FUTUR${S}`)).refus).toBe("code_pas_commence");
+    expect((await prixAvecCode(soins.simple, `PASSE${S}`)).refus).toBe("code_expire");
+    expect((await prixAvecCode(soins.simple, `PASSE${S}`)).prix_centimes).toBe(4000);
   });
 
   it("refuse un code épuisé, et une Annulation rend l'utilisation", async () => {
     const soins = await creerSoins();
     await promoACode(soins, { plafond: 1 });
-    const resa = await reserver(soins.simple, "NOEL20");
+    const resa = await reserver(soins.simple, NOEL20);
 
-    expect((await prixAvecCode(soins.simple, "NOEL20", { email: "autre@test.fr" })).refus).toBe("code_epuise");
+    expect((await prixAvecCode(soins.simple, NOEL20, { email: "autre@test.fr" })).refus).toBe("code_epuise");
 
     await client.query(`update reservations set statut = 'annulee' where id = $1`, [resa.id]);
-    expect((await prixAvecCode(soins.simple, "NOEL20", { email: "autre@test.fr" })).refus).toBeNull();
+    expect((await prixAvecCode(soins.simple, NOEL20, { email: "autre@test.fr" })).refus).toBeNull();
   });
 
   it("un No-show consomme l'utilisation", async () => {
     const soins = await creerSoins();
     await promoACode(soins, { plafond: 1 });
-    const resa = await reserver(soins.simple, "NOEL20");
+    const resa = await reserver(soins.simple, NOEL20);
     await client.query(`update reservations set statut = 'no_show' where id = $1`, [resa.id]);
-    expect((await prixAvecCode(soins.simple, "NOEL20")).refus).toBe("code_epuise");
+    expect((await prixAvecCode(soins.simple, NOEL20)).refus).toBe("code_epuise");
   });
 
   it("une fois par client : même email (casse ignorée) ou même téléphone", async () => {
     const soins = await creerSoins();
     await promoACode(soins);
-    await reserver(soins.simple, "NOEL20", "Lea@Test.fr", "10:00", "06 12 34 56 78");
+    await reserver(soins.simple, NOEL20, "Lea@Test.fr", "10:00", "06 12 34 56 78");
 
-    expect((await prixAvecCode(soins.simple, "NOEL20", { email: "lea@test.fr" })).refus).toBe(
+    expect((await prixAvecCode(soins.simple, NOEL20, { email: "lea@test.fr" })).refus).toBe(
       "code_deja_utilise",
     );
     expect(
-      (await prixAvecCode(soins.simple, "NOEL20", { email: "x@test.fr", telephone: "+33 6 12 34 56 78" })).refus,
+      (await prixAvecCode(soins.simple, NOEL20, { email: "x@test.fr", telephone: "+33 6 12 34 56 78" })).refus,
     ).toBe("code_deja_utilise");
-    expect((await prixAvecCode(soins.simple, "NOEL20", { email: "x@test.fr" })).refus).toBeNull();
+    expect((await prixAvecCode(soins.simple, NOEL20, { email: "x@test.fr" })).refus).toBeNull();
   });
 
   it("sans « une fois par client », le même email réutilise le code", async () => {
     const soins = await creerSoins();
     await promoACode(soins, { une_fois_par_client: false });
-    await reserver(soins.simple, "NOEL20");
-    expect((await prixAvecCode(soins.simple, "NOEL20", { email: "lea@test.fr" })).refus).toBeNull();
+    await reserver(soins.simple, NOEL20);
+    expect((await prixAvecCode(soins.simple, NOEL20, { email: "lea@test.fr" })).refus).toBeNull();
   });
 
   it("pas de cumul : la Promotion automatique meilleure l'emporte", async () => {
@@ -266,7 +270,7 @@ describe("prix_avec_code()", () => {
       prestation_ids: [soins.simple],
     });
     await promoACode(soins); // -20 %, chevauche l'automatique : autorisé
-    expect(await prixAvecCode(soins.simple, "NOEL20")).toMatchObject({
+    expect(await prixAvecCode(soins.simple, NOEL20)).toMatchObject({
       prix_centimes: 2800,
       promotion_id: auto.id,
       refus: "offre_en_cours_meilleure",
@@ -282,7 +286,7 @@ describe("prix_avec_code()", () => {
       prestation_ids: [soins.simple],
     });
     const promo = await promoACode(soins);
-    expect(await prixAvecCode(soins.simple, "NOEL20")).toMatchObject({
+    expect(await prixAvecCode(soins.simple, NOEL20)).toMatchObject({
       prix_centimes: 3200,
       prix_initial_centimes: 4000,
       promotion_id: promo.id,
@@ -293,12 +297,12 @@ describe("prix_avec_code()", () => {
     const soins = await creerSoins();
     await promoACode(soins, { debut: await jourParis(-5), fin: await jourParis(-2) });
 
-    expect((await prixAvecCode(soins.simple, "NOEL20", { forcer: true })).refus).toBe("code_expire");
+    expect((await prixAvecCode(soins.simple, NOEL20, { forcer: true })).refus).toBe("code_expire");
     expect(
-      await prixAvecCode(soins.simple, "NOEL20", { forcer: true, role: "authenticated" }),
+      await prixAvecCode(soins.simple, NOEL20, { forcer: true, role: "authenticated" }),
     ).toMatchObject({ prix_centimes: 3200, refus: null });
     expect(
-      (await prixAvecCode(soins.simple, "INCONNU", { forcer: true, role: "authenticated" })).refus,
+      (await prixAvecCode(soins.simple, `INCONNU${S}`, { forcer: true, role: "authenticated" })).refus,
     ).toBe("code_inconnu");
   });
 });
@@ -307,7 +311,7 @@ describe("création avec un code", () => {
   it("creer_reservation (site) : prix réduit et promotion figés", async () => {
     const soins = await creerSoins();
     const promo = await promoACode(soins);
-    expect(await reserver(soins.simple, "noel20")).toMatchObject({
+    expect(await reserver(soins.simple, NOEL20.toLowerCase())).toMatchObject({
       prix_centimes: 3200,
       prix_initial_centimes: 4000,
       promotion_id: promo.id,
@@ -317,8 +321,8 @@ describe("création avec un code", () => {
   it("creer_reservation (site) : un code refusé bloque, avec la raison", async () => {
     const soins = await creerSoins();
     await promoACode(soins);
-    await reserver(soins.simple, "NOEL20");
-    const erreur = await erreurDe(() => reserver(soins.simple, "NOEL20", "lea@test.fr", "14:00"));
+    await reserver(soins.simple, NOEL20);
+    const erreur = await erreurDe(() => reserver(soins.simple, NOEL20, "lea@test.fr", "14:00"));
     expect(erreur.message).toBe("code_promo_refuse");
     expect(erreur.detail).toBe("code_deja_utilise");
   });
@@ -326,13 +330,13 @@ describe("création avec un code", () => {
   it("creer_reservation_admin : « Appliquer quand même » sur un code épuisé", async () => {
     const soins = await creerSoins();
     const promo = await promoACode(soins, { plafond: 1 });
-    await reserver(soins.simple, "NOEL20");
+    await reserver(soins.simple, NOEL20);
 
     const appel = (forcer: boolean) =>
       commeRole("authenticated", () =>
         client.query(
-          `select * from creer_reservation_admin($1, null, $2, $3, '14:00', 'Paul', null, '0700000000', '{}'::jsonb, 'NOEL20', $4)`,
-          [soins.simple, PRATICIENNE_ID, JOUR_SOIN, forcer],
+          `select * from creer_reservation_admin($1, null, $2, $3, '14:00', 'Paul', null, '0700000000', '{}'::jsonb, $5, $4)`,
+          [soins.simple, PRATICIENNE_ID, JOUR_SOIN, forcer, NOEL20],
         ),
       );
     expect((await erreurDe(() => appel(false))).detail).toBe("code_epuise");
@@ -345,28 +349,28 @@ describe("création avec un code", () => {
     const promo = await promoACode(soins, { plafond: 1 });
     const { rows } = await commeRole("authenticated", () =>
       client.query(
-        `select * from creer_carte_salon($1, null, 'Paul', 'paul@test.fr', null, 'Léa', 'Paul', 'NOEL20')`,
-        [soins.simple],
+        `select * from creer_carte_salon($1, null, 'Paul', 'paul@test.fr', null, 'Léa', 'Paul', $2)`,
+        [soins.simple, NOEL20],
       ),
     );
     expect(rows[0]).toMatchObject({ prix_centimes: 3200, promotion_id: promo.id });
-    expect((await prixAvecCode(soins.simple, "NOEL20")).refus).toBe("code_epuise");
+    expect((await prixAvecCode(soins.simple, NOEL20)).refus).toBe("code_epuise");
 
     await client.query(`update cartes_cadeaux set remboursee = true where id = $1`, [rows[0].id]);
-    expect((await prixAvecCode(soins.simple, "NOEL20")).refus).toBeNull();
+    expect((await prixAvecCode(soins.simple, NOEL20)).refus).toBeNull();
   });
 });
 
 describe("enregistrer_promotion() avec un code", () => {
   it("met le code en majuscules", async () => {
     const soins = await creerSoins();
-    expect((await promoACode(soins, { code: "noel20" })).code).toBe("NOEL20");
+    expect((await promoACode(soins, { code: NOEL20.toLowerCase() })).code).toBe(NOEL20);
   });
 
   it("refuse un code déjà pris, casse ignorée, même expiré", async () => {
     const soins = await creerSoins();
     await promoACode(soins, { debut: await jourParis(-5), fin: await jourParis(-2) });
-    const erreur = await erreurDe(() => promoACode(soins, { code: "Noel20" }));
+    const erreur = await erreurDe(() => promoACode(soins, { code: NOEL20.toLowerCase() }));
     expect(erreur.message).toBe("code_promo_deja_pris");
   });
 
@@ -378,7 +382,7 @@ describe("enregistrer_promotion() avec un code", () => {
   it("verrouille le code une fois utilisé, le reste reste modifiable", async () => {
     const soins = await creerSoins();
     const promo = await promoACode(soins);
-    await reserver(soins.simple, "NOEL20");
+    await reserver(soins.simple, NOEL20);
     const base = {
       id: promo.id,
       debut: await jourParis(-1),
@@ -386,16 +390,16 @@ describe("enregistrer_promotion() avec un code", () => {
       prestation_ids: [soins.simple],
     };
 
-    expect((await erreurDe(() => enregistrer({ ...base, code: "NOEL25" }))).message).toBe(
+    expect((await erreurDe(() => enregistrer({ ...base, code: `NOEL25${S}` }))).message).toBe(
       "code_promo_verrouille",
     );
-    expect((await enregistrer({ ...base, code: "NOEL20", pourcentage: 25, plafond: 50 })).plafond).toBe(50);
+    expect((await enregistrer({ ...base, code: NOEL20, pourcentage: 25, plafond: 50 })).plafond).toBe(50);
   });
 
   it("deux codes peuvent viser le même soin aux mêmes dates", async () => {
     const soins = await creerSoins();
-    await promoACode(soins, { code: "INSTA" });
-    await expect(promoACode(soins, { code: "NEWS" })).resolves.toBeTruthy();
+    await promoACode(soins, { code: `INSTA${S}` });
+    await expect(promoACode(soins, { code: `NEWS${S}` })).resolves.toBeTruthy();
   });
 
   it("retirer le code d'une Promotion revérifie le chevauchement", async () => {
