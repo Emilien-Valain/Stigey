@@ -37,12 +37,12 @@ export default function Footer({
             06 65 13 95 69
           </p>
           <a
-            href="https://www.instagram.com/stigey1/"
+            href="https://www.instagram.com/stigey.headspa/"
             target="_blank"
             rel="noreferrer"
             className="mt-3 inline-block text-[13.5px] font-bold text-sunflower no-underline transition-colors duration-200 hover:text-ivory"
           >
-            Instagram → @stigey1
+            Instagram → @stigey.headspa
           </a>
         </div>
 
