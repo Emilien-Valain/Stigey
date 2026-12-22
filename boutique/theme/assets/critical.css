@@ -198,6 +198,67 @@ main {
   background-color: var(--color-accent-soft);
 }
 
+/** Page building blocks */
+.page-header {
+  display: grid;
+  gap: 1rem;
+  padding-block: 3rem 2rem;
+}
+
+.page-header h1 {
+  font-size: clamp(2rem, 5vw, 3.25rem);
+}
+
+.rte {
+  max-width: 44rem;
+  padding-bottom: 3rem;
+}
+
+.rte > * + * {
+  margin-top: 1em;
+}
+
+.rte h2,
+.rte h3 {
+  margin-top: 1.75em;
+}
+
+.rte ul,
+.rte ol {
+  padding-inline-start: 1.25em;
+}
+
+.rte img {
+  margin-block: 1.5em;
+}
+
+.product-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr));
+  gap: 2.5rem 1.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+.pagination {
+  display: flex;
+  justify-content: center;
+  gap: 1rem;
+  padding-block: 2.5rem;
+}
+
+.pagination .current {
+  font-weight: 700;
+  color: var(--color-accent);
+}
+
+.field {
+  width: 100%;
+  padding: 0.75rem 1rem;
+  border: 1px solid color-mix(in srgb, var(--color-foreground) 25%, transparent);
+  background-color: transparent;
+}
+
 /** Section layout utilities */
 
 /**

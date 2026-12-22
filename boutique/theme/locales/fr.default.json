@@ -1,8 +1,8 @@
 {
   "404": {
-    "title": "404",
-    "not_found": "Page introuvable.",
-    "back_to_shopping": "Retour à la boutique"
+    "title": "Erreur 404",
+    "not_found": "Cette page n'existe pas ou plus.",
+    "back_to_shopping": "Retour à l'accueil"
   },
   "blog": {
     "article_comments": "Commentaires",
@@ -35,7 +35,8 @@
     }
   },
   "collections": {
-    "title": "Collections"
+    "title": "Collections",
+    "empty": "Aucun produit pour le moment."
   },
   "gift_card": {
     "add_to_apple_wallet": "Ajouter à Apple Wallet",
@@ -45,7 +46,7 @@
     "use_at_checkout": "Utilisez cette carte cadeau au paiement"
   },
   "password": {
-    "title": "Cette boutique est privée",
+    "title": "La boutique ouvre bientôt",
     "password": "Mot de passe",
     "enter": "Entrer"
   },
@@ -57,7 +58,8 @@
     "results_for_html": "{{ count }} résultat(s) pour {{ terms }}"
   },
   "general": {
-    "skip_to_content": "Aller au contenu"
+    "skip_to_content": "Aller au contenu",
+    "pagination": "Pagination"
   },
   "header": {
     "navigation": "Navigation principale",

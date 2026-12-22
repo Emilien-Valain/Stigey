@@ -1,0 +1,58 @@
+{% doc %}
+  Renders a product card: image, title and price, all linking to the product.
+
+  @param {product} product - The product to show
+  @param {string} [sizes] - The sizes attribute for the image
+
+  @example
+  {% render 'product-card', product: product %}
+{% enddoc %}
+
+<a href="{{ product.url }}" class="product-card">
+  <div class="product-card__media">
+    {%- if product.featured_image -%}
+      {{
+        product.featured_image
+        | image_url: width: 800
+        | image_tag:
+          widths: '320, 480, 640, 800',
+          sizes: sizes,
+          loading: 'lazy',
+          alt: product.featured_image.alt,
+          class: 'product-card__image'
+      }}
+    {%- endif -%}
+  </div>
+  <p class="product-card__title">{{ product.title }}</p>
+  {% render 'product-price', target: product %}
+</a>
+
+{% stylesheet %}
+  .product-card {
+    display: grid;
+    gap: 0.5rem;
+    text-decoration: none;
+  }
+  .product-card__media {
+    aspect-ratio: 4 / 5;
+    overflow: hidden;
+    background-color: var(--color-accent-soft);
+  }
+  .product-card__image {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 0.4s;
+  }
+  .product-card:hover .product-card__image {
+    transform: scale(1.03);
+  }
+  .product-card__title {
+    margin-top: 0.5rem;
+    font-family: var(--font-heading--family);
+    font-size: 1.25rem;
+  }
+  .product-card .price {
+    font-size: 1rem;
+  }
+{% endstylesheet %}
