@@ -1,0 +1,131 @@
+{
+  "general": {
+    "404": "Not found",
+    "article": "Article",
+    "block": "Block",
+    "blog": "Blog",
+    "cart": "Cart",
+    "collection": "Collection",
+    "collections": "Collections",
+    "collection_card": "Collection card",
+    "collections_grid": "Collections grid",
+    "colors": "Colors",
+    "column": "Column",
+    "content": "Content",
+    "custom_section": "Custom section",
+    "fonts": "Fonts",
+    "footer": "Footer",
+    "group": "Group",
+    "header": "Header",
+    "layout": "Layout",
+    "main": "Main",
+    "page": "Page",
+    "password": "Password",
+    "primary": "Primary",
+    "product": "Product",
+    "row": "Row",
+    "search": "Search",
+    "secondary": "Secondary",
+    "section": "Section",
+    "settings": "Settings",
+    "sidebar": "Sidebar",
+    "text": "Text",
+    "theme": "Theme",
+    "typography": "Typography",
+    "heading": "Headings",
+    "booking": "Booking link"
+  },
+  "labels": {
+    "alignment": "Alignment",
+    "background": "Background",
+    "foreground": "Foreground",
+    "grid_gap": "Grid spacing",
+    "grid_item_width": "Grid item width",
+    "input_corner_radius": "Input corner radius",
+    "layout_direction": "Layout direction",
+    "menu": "Menu",
+    "padding": "Padding",
+    "page_margin": "Page margin",
+    "page_width": "Page width",
+    "show_payment_icons": "Show payment icons",
+    "text_style": "Text style",
+    "text": "Text",
+    "accent": "Accent",
+    "accent_soft": "Soft accent",
+    "highlight": "Highlight",
+    "muted": "Muted text",
+    "logo": "Logo",
+    "booking_label": "Booking button label",
+    "booking_url": "Booking URL",
+    "tagline": "Tagline",
+    "contact": "Contact details",
+    "instagram_url": "Instagram URL",
+    "product": "Product",
+    "image": "Image",
+    "eyebrow": "Eyebrow",
+    "heading": "Heading",
+    "image_right": "Image on the right",
+    "color_scheme": "Colors",
+    "button_label": "Button label",
+    "button_url": "Button link",
+    "source": "Content source",
+    "content": "Custom content",
+    "free_shipping_threshold": "Free shipping threshold (€)"
+  },
+  "options": {
+    "alignment": {
+      "left": "Left",
+      "center": "Center",
+      "right": "Right"
+    },
+    "direction": {
+      "horizontal": "Horizontal",
+      "vertical": "Vertical"
+    },
+    "page_width": {
+      "narrow": "Narrow",
+      "wide": "Wide"
+    },
+    "size": {
+      "large": "Large",
+      "small": "Small"
+    },
+    "text_style": {
+      "title": "Title",
+      "subtitle": "Subtitle",
+      "normal": "Normal text"
+    },
+    "color_scheme": {
+      "light": "Light",
+      "soft": "Pink",
+      "dark": "Dark"
+    },
+    "source": {
+      "inci": "Ingredients (metafield custom.inci)",
+      "usage": "How to use (metafield custom.mode_emploi)",
+      "precautions": "Precautions (metafield custom.precautions)",
+      "custom": "Custom content"
+    }
+  },
+  "info": {
+    "logo_light": "Use a light logo: it sits on a dark background.",
+    "booking_url": "Leave empty to use https://stigey.com/reservation",
+    "footer_menu": "Legal pages: terms, withdrawal, legal notice, privacy.",
+    "hero_image": "Defaults to the product's main image.",
+    "hero_heading": "Defaults to the product title.",
+    "accordion_content": "Used only when the source is « Custom content ».",
+    "free_shipping_threshold": "Shows a progress bar in the cart. Leave empty to hide it. Must match the shipping rates in Settings > Shipping."
+  },
+  "sections": {
+    "hero_product": {
+      "name": "Hero product",
+      "benefit": "Benefit"
+    },
+    "image_with_text": {
+      "name": "Image with text"
+    },
+    "product": {
+      "accordion": "Accordion"
+    }
+  }
+}

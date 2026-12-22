@@ -1,0 +1,221 @@
+{%- liquid
+  assign booking_url = section.settings.booking_url | default: 'https://stigey.com/reservation'
+  assign booking_label = section.settings.booking_label | default: 'Réserver un soin'
+-%}
+
+<footer class="site-footer full-width">
+  <div class="site-footer__inner">
+    <div class="site-footer__brand">
+      {%- if section.settings.logo -%}
+        {{
+          section.settings.logo
+          | image_url: height: 104
+          | image_tag: alt: shop.name, height: 52, loading: 'lazy', class: 'site-footer__logo'
+        }}
+      {%- else -%}
+        <img
+          src="{{ 'stigey-logo-white.png' | asset_url }}"
+          alt="{{ shop.name | escape }}"
+          width="1938"
+          height="460"
+          loading="lazy"
+          class="site-footer__logo"
+        >
+      {%- endif -%}
+      {%- if section.settings.tagline != blank -%}
+        <div class="site-footer__text">{{ section.settings.tagline }}</div>
+      {%- endif -%}
+    </div>
+
+    <div>
+      <p class="site-footer__heading">{{ 'footer.contact' | t }}</p>
+      {%- if section.settings.contact != blank -%}
+        <div class="site-footer__text">{{ section.settings.contact }}</div>
+      {%- endif -%}
+      {%- if section.settings.instagram_url != blank -%}
+        <a href="{{ section.settings.instagram_url }}" class="site-footer__social" target="_blank" rel="noopener">
+          {{- 'footer.instagram' | t -}}
+        </a>
+      {%- endif -%}
+    </div>
+
+    <div>
+      <p class="site-footer__heading">{{ 'footer.shop' | t }}</p>
+      <nav class="site-footer__links" aria-label="{{ 'footer.shop' | t }}">
+        {%- for link in section.settings.menu.links -%}
+          <a href="{{ link.url }}">{{ link.title }}</a>
+        {%- endfor -%}
+        <a href="{{ booking_url }}">{{ booking_label }}</a>
+      </nav>
+    </div>
+  </div>
+
+  <div class="site-footer__bottom">
+    <p>&copy; {{ 'now' | date: '%Y' }} {{ shop.name }}</p>
+    {%- if section.settings.show_payment_icons -%}
+      <ul class="site-footer__payment" aria-label="{{ 'footer.payment_methods' | t }}">
+        {%- for type in shop.enabled_payment_types -%}
+          <li>{{ type | payment_type_svg_tag }}</li>
+        {%- endfor -%}
+      </ul>
+    {%- endif -%}
+  </div>
+</footer>
+
+{% stylesheet %}
+  .site-footer {
+    background-color: var(--color-accent);
+    color: color-mix(in srgb, var(--color-background) 88%, var(--color-accent-soft));
+    margin-top: 4rem;
+  }
+  .site-footer__inner {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2rem;
+    max-width: 64rem;
+    margin-inline: auto;
+    padding: 2.25rem var(--page-margin) 2rem;
+    text-align: center;
+  }
+  .site-footer__logo {
+    height: 2.625rem;
+    width: auto;
+    margin-inline: auto;
+    opacity: 0.95;
+  }
+  .site-footer__text {
+    margin-top: 1rem;
+    font-size: 0.8125rem;
+    line-height: 1.85;
+  }
+  .site-footer__heading {
+    font-size: 0.625rem;
+    font-weight: 700;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--color-accent-soft);
+  }
+  .site-footer__social {
+    display: inline-block;
+    margin-top: 0.75rem;
+    font-size: 0.84rem;
+    font-weight: 700;
+    color: var(--color-highlight);
+    text-decoration: none;
+  }
+  .site-footer__links {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    margin-top: 0.75rem;
+  }
+  .site-footer a:hover {
+    color: var(--color-background);
+  }
+  .site-footer__links a {
+    font-size: 0.84rem;
+    text-decoration: none;
+    transition: color 0.2s;
+  }
+  .site-footer__bottom {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+    max-width: 64rem;
+    margin-inline: auto;
+    padding: 1.25rem var(--page-margin) 2rem;
+    border-top: 1px solid color-mix(in srgb, var(--color-background) 15%, transparent);
+    font-size: 0.75rem;
+  }
+  .site-footer__payment {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding: 0;
+    list-style: none;
+  }
+  .site-footer__payment svg {
+    width: 2.5rem;
+    height: auto;
+  }
+  @media (width >= 768px) {
+    .site-footer__inner {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      align-items: start;
+      gap: 3rem;
+      padding-top: 3.5rem;
+      text-align: start;
+    }
+    .site-footer__logo {
+      height: 3.25rem;
+      margin-inline: 0;
+    }
+    .site-footer__bottom {
+      justify-content: space-between;
+    }
+  }
+{% endstylesheet %}
+
+{% schema %}
+{
+  "name": "t:general.footer",
+  "settings": [
+    {
+      "type": "image_picker",
+      "id": "logo",
+      "label": "t:labels.logo",
+      "info": "t:info.logo_light"
+    },
+    {
+      "type": "richtext",
+      "id": "tagline",
+      "label": "t:labels.tagline",
+      "default": "<p>Head spa · soin du cuir chevelu et des cheveux texturés, à Angers.</p>"
+    },
+    {
+      "type": "richtext",
+      "id": "contact",
+      "label": "t:labels.contact",
+      "default": "<p>20 rue de la Préfecture, 49100 Angers<br>06 65 13 95 69</p>"
+    },
+    {
+      "type": "url",
+      "id": "instagram_url",
+      "label": "t:labels.instagram_url"
+    },
+    {
+      "type": "link_list",
+      "id": "menu",
+      "label": "t:labels.menu",
+      "default": "footer",
+      "info": "t:info.footer_menu"
+    },
+    {
+      "type": "header",
+      "content": "t:general.booking"
+    },
+    {
+      "type": "text",
+      "id": "booking_label",
+      "label": "t:labels.booking_label",
+      "default": "Réserver un soin"
+    },
+    {
+      "type": "url",
+      "id": "booking_url",
+      "label": "t:labels.booking_url",
+      "info": "t:info.booking_url"
+    },
+    {
+      "type": "checkbox",
+      "id": "show_payment_icons",
+      "label": "t:labels.show_payment_icons",
+      "default": true
+    }
+  ]
+}
+{% endschema %}

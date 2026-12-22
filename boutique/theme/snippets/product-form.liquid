@@ -1,0 +1,109 @@
+{% doc %}
+  Renders the add-to-cart form: variant picker (when the product has several variants),
+  quantity, add-to-cart button and accelerated checkout buttons. Works without JavaScript.
+
+  @param {product} product - The product to sell
+  @param {string} form_id - Unique id for the form, so several forms can share a page
+
+  @example
+  {% render 'product-form', product: product, form_id: section.id %}
+{% enddoc %}
+
+{%- assign current_variant = product.selected_or_first_available_variant -%}
+
+{% form 'product', product, id: form_id, class: 'product-form' %}
+  {%- if product.has_only_default_variant -%}
+    <input type="hidden" name="id" value="{{ current_variant.id }}">
+  {%- else -%}
+    <label class="product-form__label" for="{{ form_id }}-variant">
+      {{- product.options | join: ' / ' -}}
+    </label>
+    <select class="product-form__select" id="{{ form_id }}-variant" name="id">
+      {%- for variant in product.variants -%}
+        <option
+          value="{{ variant.id }}"
+          {% if variant == current_variant %}
+            selected
+          {% endif %}
+          {% unless variant.available %}
+            disabled
+          {% endunless %}
+        >
+          {{ variant.title }} — {{ variant.price | money }}
+          {%- unless variant.available %} ({{ 'product.sold_out' | t }}){% endunless -%}
+        </option>
+      {%- endfor -%}
+    </select>
+  {%- endif -%}
+
+  <div class="product-form__row">
+    <label class="visually-hidden" for="{{ form_id }}-quantity">{{ 'product.quantity' | t }}</label>
+    <input
+      class="product-form__quantity"
+      id="{{ form_id }}-quantity"
+      type="number"
+      name="quantity"
+      min="1"
+      value="1"
+      inputmode="numeric"
+    >
+    <button
+      type="submit"
+      class="button button--primary product-form__submit"
+      {% unless current_variant.available %}
+        disabled
+      {% endunless %}
+    >
+      {%- if current_variant.available -%}
+        {{ 'product.add_to_cart' | t }}
+      {%- else -%}
+        {{ 'product.sold_out' | t }}
+      {%- endif -%}
+    </button>
+  </div>
+
+  {{ form | payment_button }}
+{% endform %}
+
+{% stylesheet %}
+  .product-form {
+    display: grid;
+    gap: 0.75rem;
+  }
+  .product-form__label {
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--color-muted);
+  }
+  .product-form__select,
+  .product-form__quantity {
+    border: 1px solid color-mix(in srgb, var(--color-foreground) 25%, transparent);
+    background-color: transparent;
+    padding: 0.75rem 1rem;
+  }
+  .product-form__row {
+    display: grid;
+    grid-template-columns: 5rem 1fr;
+    gap: 0.75rem;
+  }
+  .product-form__quantity {
+    text-align: center;
+  }
+  .product-form .shopify-payment-button__button--unbranded {
+    min-height: 3rem;
+    border: 1px solid var(--color-foreground);
+    border-radius: 999px;
+    background-color: transparent;
+    color: var(--color-foreground);
+    font-family: inherit;
+    font-size: 0.875rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+  }
+  .product-form .shopify-payment-button__button--unbranded:hover:not([disabled]) {
+    background-color: var(--color-foreground);
+    color: var(--color-background);
+  }
+{% endstylesheet %}

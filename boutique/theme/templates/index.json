@@ -1,0 +1,54 @@
+/*
+ * ------------------------------------------------------------
+ * IMPORTANT: The contents of this file are auto-generated.
+ *
+ * This file may be updated by the Shopify admin theme editor
+ * or related systems. Please exercise caution as any changes
+ * made to this file may be overwritten.
+ * ------------------------------------------------------------
+ */
+{
+  "sections": {
+    "hero": {
+      "type": "hero-product",
+      "blocks": {
+        "benefit-1": {
+          "type": "benefit",
+          "settings": {
+            "text": "Apaise le cuir chevelu"
+          }
+        },
+        "benefit-2": {
+          "type": "benefit",
+          "settings": {
+            "text": "Convient aux cheveux texturés"
+          }
+        },
+        "benefit-3": {
+          "type": "benefit",
+          "settings": {
+            "text": "Le soin utilisé en cabine"
+          }
+        }
+      },
+      "block_order": [
+        "benefit-1",
+        "benefit-2",
+        "benefit-3"
+      ],
+      "settings": {}
+    },
+    "story": {
+      "type": "image-with-text",
+      "settings": {
+        "color_scheme": "dark",
+        "eyebrow": "Head spa à Angers",
+        "button_url": "https://stigey.com/prestations"
+      }
+    }
+  },
+  "order": [
+    "hero",
+    "story"
+  ]
+}

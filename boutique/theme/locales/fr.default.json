@@ -1,0 +1,86 @@
+{
+  "404": {
+    "title": "404",
+    "not_found": "Page introuvable.",
+    "back_to_shopping": "Retour à la boutique"
+  },
+  "blog": {
+    "article_comments": "Commentaires",
+    "article_metadata_html": "{{ date }} par {{ author }}",
+    "comment_form_body": "Commentaire",
+    "comment_form_email": "E-mail",
+    "comment_form_name": "Nom",
+    "comment_form_submit": "Publier",
+    "comment_form_title": "Laisser un commentaire"
+  },
+  "cart": {
+    "checkout": "Passer commande",
+    "title": "Panier",
+    "update": "Mettre à jour",
+    "remove": "Retirer",
+    "empty": "Votre panier est vide.",
+    "subtotal": "Sous-total",
+    "taxes_shipping": "TVA incluse. Frais de livraison calculés à l'étape suivante.",
+    "quantity_for": "Quantité pour {{ title }}",
+    "free_shipping_remaining_html": "Plus que <strong>{{ amount }}</strong> pour la livraison offerte.",
+    "free_shipping_reached": "La livraison est offerte.",
+    "continue": "Découvrir la boutique"
+  },
+  "customers": {
+    "login": {
+      "email": "E-mail",
+      "password": "Mot de passe",
+      "submit": "Se connecter",
+      "title": "Connexion"
+    }
+  },
+  "collections": {
+    "title": "Collections"
+  },
+  "gift_card": {
+    "add_to_apple_wallet": "Ajouter à Apple Wallet",
+    "card": "Carte cadeau",
+    "expired": "Cette carte cadeau a expiré",
+    "expires_on": "Expire le {{ expires_on }}",
+    "use_at_checkout": "Utilisez cette carte cadeau au paiement"
+  },
+  "password": {
+    "title": "Cette boutique est privée",
+    "password": "Mot de passe",
+    "enter": "Entrer"
+  },
+  "search": {
+    "title": "Recherche",
+    "placeholder": "Rechercher un produit ou une page",
+    "submit": "Rechercher",
+    "no_results_html": "Aucun résultat pour {{ terms }}",
+    "results_for_html": "{{ count }} résultat(s) pour {{ terms }}"
+  },
+  "general": {
+    "skip_to_content": "Aller au contenu"
+  },
+  "header": {
+    "navigation": "Navigation principale",
+    "menu": "Menu",
+    "account": "Mon compte",
+    "cart": {
+      "one": "Panier, {{ count }} article",
+      "other": "Panier, {{ count }} articles"
+    }
+  },
+  "footer": {
+    "contact": "Contact",
+    "instagram": "Instagram",
+    "shop": "La boutique",
+    "payment_methods": "Moyens de paiement acceptés"
+  },
+  "product": {
+    "add_to_cart": "Ajouter au panier",
+    "sold_out": "Épuisé",
+    "quantity": "Quantité",
+    "see_details": "Composition et conseils d'utilisation →",
+    "sale_price": "Prix soldé",
+    "regular_price": "Prix habituel",
+    "gallery": "Photos du produit"
+  }
+}

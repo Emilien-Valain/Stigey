@@ -1,0 +1,167 @@
+<div class="image-with-text full-width {% if section.settings.image_right %}image-with-text--reverse{% endif %} image-with-text--{{ section.settings.color_scheme }}">
+  <div class="image-with-text__inner">
+    <div class="image-with-text__media">
+      {%- if section.settings.image -%}
+        {{
+          section.settings.image
+          | image_url: width: 1200
+          | image_tag:
+            widths: '480, 720, 960, 1200',
+            sizes: '(min-width: 900px) 50vw, 100vw',
+            loading: 'lazy',
+            class: 'image-with-text__image'
+        }}
+      {%- else -%}
+        {{ 'lifestyle-1' | placeholder_svg_tag: 'image-with-text__image image-with-text__placeholder' }}
+      {%- endif -%}
+    </div>
+
+    <div class="image-with-text__content">
+      {%- if section.settings.eyebrow != blank -%}
+        <p class="eyebrow">{{ section.settings.eyebrow }}</p>
+      {%- endif -%}
+      {%- if section.settings.heading != blank -%}
+        <h2 class="image-with-text__title">{{ section.settings.heading }}</h2>
+      {%- endif -%}
+      {%- if section.settings.text != blank -%}
+        <div class="image-with-text__text">{{ section.settings.text }}</div>
+      {%- endif -%}
+      {%- if section.settings.button_label != blank and section.settings.button_url != blank -%}
+        <a href="{{ section.settings.button_url }}" class="button">{{ section.settings.button_label }}</a>
+      {%- endif -%}
+    </div>
+  </div>
+</div>
+
+{% stylesheet %}
+  .image-with-text--soft {
+    background-color: var(--color-accent-soft);
+  }
+  .image-with-text--dark {
+    background-color: var(--color-foreground);
+    color: var(--color-background);
+  }
+  .image-with-text--dark .eyebrow {
+    color: var(--color-highlight);
+  }
+  .image-with-text--dark .button {
+    border-color: var(--color-background);
+    color: var(--color-background);
+  }
+  .image-with-text--dark .button:hover {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+  }
+  .image-with-text__inner {
+    display: grid;
+    max-width: var(--page-width);
+    margin-inline: auto;
+  }
+  .image-with-text__media {
+    aspect-ratio: 4 / 3;
+    overflow: hidden;
+  }
+  .image-with-text__image {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .image-with-text__placeholder {
+    background-color: color-mix(in srgb, var(--color-muted) 20%, transparent);
+    fill: color-mix(in srgb, currentcolor 30%, transparent);
+  }
+  .image-with-text__content {
+    display: grid;
+    align-content: center;
+    justify-items: start;
+    gap: 1.25rem;
+    padding: 2.5rem var(--page-margin) 3rem;
+  }
+  .image-with-text__title {
+    font-size: clamp(1.75rem, 4vw, 2.75rem);
+  }
+  .image-with-text__text {
+    max-width: 34rem;
+  }
+  @media (width >= 900px) {
+    .image-with-text__inner {
+      grid-template-columns: 1fr 1fr;
+    }
+    .image-with-text__media {
+      aspect-ratio: 1;
+    }
+    .image-with-text--reverse .image-with-text__media {
+      order: 2;
+    }
+    .image-with-text__content {
+      padding: 4rem clamp(2rem, 5vw, 5rem);
+    }
+  }
+{% endstylesheet %}
+
+{% schema %}
+{
+  "name": "t:sections.image_with_text.name",
+  "tag": "section",
+  "settings": [
+    {
+      "type": "image_picker",
+      "id": "image",
+      "label": "t:labels.image"
+    },
+    {
+      "type": "checkbox",
+      "id": "image_right",
+      "label": "t:labels.image_right",
+      "default": false
+    },
+    {
+      "type": "select",
+      "id": "color_scheme",
+      "label": "t:labels.color_scheme",
+      "options": [
+        { "value": "light", "label": "t:options.color_scheme.light" },
+        { "value": "soft", "label": "t:options.color_scheme.soft" },
+        { "value": "dark", "label": "t:options.color_scheme.dark" }
+      ],
+      "default": "light"
+    },
+    {
+      "type": "text",
+      "id": "eyebrow",
+      "label": "t:labels.eyebrow"
+    },
+    {
+      "type": "text",
+      "id": "heading",
+      "label": "t:labels.heading",
+      "default": "Pensé en cabine"
+    },
+    {
+      "type": "richtext",
+      "id": "text",
+      "label": "t:labels.text",
+      "default": "<p>Chaque produit de la boutique est utilisé pendant les soins de head spa. Vous retrouvez chez vous les gestes et les textures de la cabine.</p>"
+    },
+    {
+      "type": "text",
+      "id": "button_label",
+      "label": "t:labels.button_label",
+      "default": "Découvrir les soins"
+    },
+    {
+      "type": "url",
+      "id": "button_url",
+      "label": "t:labels.button_url"
+    }
+  ],
+  "presets": [
+    {
+      "name": "t:sections.image_with_text.name"
+    }
+  ],
+  "disabled_on": {
+    "groups": ["header", "footer"]
+  }
+}
+{% endschema %}

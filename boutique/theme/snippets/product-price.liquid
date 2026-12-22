@@ -1,0 +1,19 @@
+{% doc %}
+  Renders a product or variant price, with the compare-at price struck through when on sale.
+
+  @param {object} target - The product or variant to price
+
+  @example
+  {% render 'product-price', target: product.selected_or_first_available_variant %}
+{% enddoc %}
+
+<p class="price">
+  {%- if target.compare_at_price > target.price -%}
+    <span class="visually-hidden">{{ 'product.sale_price' | t }}</span>
+    <span class="price__current">{{ target.price | money }}</span>
+    <span class="visually-hidden">{{ 'product.regular_price' | t }}</span>
+    <s class="price__compare">{{ target.compare_at_price | money }}</s>
+  {%- else -%}
+    <span class="price__current">{{ target.price | money }}</span>
+  {%- endif -%}
+</p>
