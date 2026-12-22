@@ -13,7 +13,9 @@
   "sections": {
     "footer": {
       "type": "footer",
-      "settings": {}
+      "settings": {
+        "instagram_url": "https://www.instagram.com/stigey.headspa/"
+      }
     }
   },
   "order": [

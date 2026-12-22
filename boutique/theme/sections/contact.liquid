@@ -1,0 +1,112 @@
+<header class="page-header">
+  <h1>{{ page.title }}</h1>
+  {%- if page.content != blank -%}
+    <div class="rte">{{ page.content }}</div>
+  {%- endif -%}
+</header>
+
+<div class="contact">
+  <div class="contact__info">
+    {%- for block in section.blocks -%}
+      <div class="contact__item" {{ block.shopify_attributes }}>
+        <p class="eyebrow">{{ block.settings.heading }}</p>
+        <div class="contact__text">{{ block.settings.text }}</div>
+      </div>
+    {%- endfor -%}
+  </div>
+
+  {% form 'contact', class: 'contact__form' %}
+    {%- if form.posted_successfully? -%}
+      <p class="contact__success" role="status">{{ 'contact.success' | t }}</p>
+    {%- endif -%}
+    {{ form.errors | default_errors }}
+
+    <label for="contact-name">{{ 'contact.name' | t }}</label>
+    <input class="field" id="contact-name" type="text" name="contact[name]" autocomplete="name" value="{{ form.name }}">
+
+    <label for="contact-email">{{ 'contact.email' | t }}</label>
+    <input
+      class="field"
+      id="contact-email"
+      type="email"
+      name="contact[email]"
+      autocomplete="email"
+      value="{{ form.email }}"
+      required
+    >
+
+    <label for="contact-body">{{ 'contact.message' | t }}</label>
+    <textarea class="field" id="contact-body" name="contact[body]" rows="6" required>{{ form.body }}</textarea>
+
+    <button type="submit" class="button button--primary">{{ 'contact.send' | t }}</button>
+  {% endform %}
+</div>
+
+{% stylesheet %}
+  .contact {
+    display: grid;
+    gap: 3rem;
+    padding-bottom: 3rem;
+  }
+  .contact__info {
+    display: grid;
+    gap: 1.75rem;
+    align-content: start;
+  }
+  .contact__text {
+    margin-top: 0.5rem;
+  }
+  .contact__form {
+    display: grid;
+    gap: 0.5rem;
+    max-width: 32rem;
+  }
+  .contact__form label {
+    margin-top: 0.75rem;
+    font-size: 0.875rem;
+    font-weight: 700;
+  }
+  .contact__form .button {
+    justify-self: start;
+    margin-top: 1rem;
+  }
+  .contact__success {
+    padding: 1rem;
+    background-color: var(--color-accent-soft);
+  }
+  @media (width >= 900px) {
+    .contact {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+{% endstylesheet %}
+
+{% schema %}
+{
+  "name": "t:sections.contact.name",
+  "tag": "section",
+  "blocks": [
+    {
+      "type": "info",
+      "name": "t:sections.contact.info",
+      "settings": [
+        {
+          "type": "text",
+          "id": "heading",
+          "label": "t:labels.heading",
+          "default": "Adresse"
+        },
+        {
+          "type": "richtext",
+          "id": "text",
+          "label": "t:labels.text",
+          "default": "<p>20 rue de la Préfecture<br>49100 Angers</p>"
+        }
+      ]
+    }
+  ],
+  "disabled_on": {
+    "groups": ["header", "footer"]
+  }
+}
+{% endschema %}

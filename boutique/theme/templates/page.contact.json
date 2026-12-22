@@ -1,0 +1,55 @@
+/*
+ * ------------------------------------------------------------
+ * IMPORTANT: The contents of this file are auto-generated.
+ *
+ * This file may be updated by the Shopify admin theme editor
+ * or related systems. Please exercise caution as any changes
+ * made to this file may be overwritten.
+ * ------------------------------------------------------------
+ */
+{
+  "sections": {
+    "main": {
+      "type": "contact",
+      "blocks": {
+        "adresse": {
+          "type": "info",
+          "settings": {
+            "heading": "Adresse",
+            "text": "<p>20 rue de la Préfecture<br>49100 Angers</p><p><a href=\"https://www.google.com/maps/dir/?api=1&destination=20+rue+de+la+Pr%C3%A9fecture+49100+Angers\">Itinéraire →</a></p>"
+          }
+        },
+        "telephone": {
+          "type": "info",
+          "settings": {
+            "heading": "Téléphone",
+            "text": "<p>06 65 13 95 69</p><p>Uniquement sur rendez-vous. Si je suis en soin, laissez un message.</p>"
+          }
+        },
+        "horaires": {
+          "type": "info",
+          "settings": {
+            "heading": "Horaires",
+            "text": "<p>Lundi : 14 h — 21 h<br>Mardi — vendredi : 10 h — 19 h<br>Samedi : 10 h — 15 h<br>Dimanche : fermé</p>"
+          }
+        },
+        "retrait": {
+          "type": "info",
+          "settings": {
+            "heading": "Retrait en boutique",
+            "text": "<p>Commandez en ligne et récupérez votre commande au salon, aux horaires d'ouverture.</p>"
+          }
+        }
+      },
+      "block_order": [
+        "adresse",
+        "telephone",
+        "horaires",
+        "retrait"
+      ]
+    }
+  },
+  "order": [
+    "main"
+  ]
+}

@@ -34,7 +34,8 @@
       {%- endif -%}
       {%- if section.settings.instagram_url != blank -%}
         <a href="{{ section.settings.instagram_url }}" class="site-footer__social" target="_blank" rel="noopener">
-          {{- 'footer.instagram' | t -}}
+          {%- assign instagram_handle = section.settings.instagram_url | split: 'instagram.com/' | last | remove: '/' -%}
+          {{- 'footer.instagram' | t: handle: instagram_handle -}}
         </a>
       {%- endif -%}
     </div>

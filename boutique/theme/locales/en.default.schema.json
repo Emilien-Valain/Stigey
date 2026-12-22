@@ -126,6 +126,10 @@
     },
     "product": {
       "accordion": "Accordion"
+    },
+    "contact": {
+      "name": "Contact",
+      "info": "Information"
     }
   }
 }
