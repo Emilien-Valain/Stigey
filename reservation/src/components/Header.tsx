@@ -13,7 +13,14 @@ const NAV = [
 ];
 
 // `carteCadeau` : achat en ligne ouvert (venteEnLigneOuverte, lu par le layout).
-export default function Header({ carteCadeau = true }: { carteCadeau?: boolean }) {
+// `boutique` : adresse de la Boutique en ligne (urlBoutique), null tant qu'elle n'est pas ouverte.
+export default function Header({
+  carteCadeau = true,
+  boutique = null,
+}: {
+  carteCadeau?: boolean;
+  boutique?: string | null;
+}) {
   const pathname = usePathname();
   const [ouvert, setOuvert] = useState(false);
   const nav = carteCadeau ? NAV : NAV.filter((item) => item.href !== "/carte-cadeau");
@@ -44,6 +51,14 @@ export default function Header({ carteCadeau = true }: { carteCadeau?: boolean }
               {item.label}
             </Link>
           ))}
+          {boutique && (
+            <a
+              href={boutique}
+              className="font-sans text-[13px] font-bold tracking-[0.14em] text-sand uppercase transition-colors duration-200 hover:text-ivory"
+            >
+              Boutique
+            </a>
+          )}
           <Link
             href="/reservation"
             className="rounded-full bg-sunflower px-6 py-3 font-sans text-[12.5px] font-bold tracking-[0.04em] text-coffee transition-all duration-200 hover:brightness-105 hover:shadow-[0_8px_20px_-8px_rgba(241,191,83,0.7)] active:scale-[0.96]"
@@ -95,6 +110,14 @@ export default function Header({ carteCadeau = true }: { carteCadeau?: boolean }
               {item.label}
             </Link>
           ))}
+          {boutique && (
+            <a
+              href={boutique}
+              className="block border-b border-ivory/10 py-4 font-sans text-[13px] font-bold tracking-[0.14em] text-sand uppercase active:text-ivory"
+            >
+              Boutique
+            </a>
+          )}
         </nav>
       )}
     </header>
