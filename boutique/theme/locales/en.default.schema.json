@@ -114,7 +114,7 @@
     "hero_image": "Defaults to the product's main image.",
     "hero_heading": "Defaults to the product title.",
     "accordion_content": "Used only when the source is « Custom content ».",
-    "free_shipping_threshold": "Shows a progress bar in the cart. Leave empty to hide it. Must match the shipping rates in Settings > Shipping."
+    "free_shipping_threshold": "Shows a progress bar in the cart, for customers in France only. Leave empty to hide it. Must match the France shipping rates in Settings > Shipping."
   },
   "sections": {
     "hero_product": {

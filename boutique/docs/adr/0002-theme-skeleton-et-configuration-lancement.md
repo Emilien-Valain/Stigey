@@ -45,8 +45,11 @@ adapter le thème à nos besoins sans lutter contre un thème complet.
   d'emploi, les précautions et la contenance, affichés en accordéons.
 - **Paiement** : Shopify Payments, qui tourne déjà sur Stripe. Brancher Stripe
   comme passerelle tierce ajouterait une commission Shopify sur chaque vente.
-- **Livraison** : France seulement, en Colissimo, en point relais et en retrait
-  en boutique.
+- **Livraison** : en France (Colissimo, point relais, retrait en boutique) et à
+  l'international, notamment en Afrique (Colissimo International). Décision
+  révisée le 23/12/2026 : le lancement en France seule est abandonné. Hors UE,
+  les droits de douane sont à la charge du destinataire (CGV art. 4). La barre
+  de livraison offerte du panier ne s'affiche que pour la France.
 - **Boutique physique** : Shopify POS Lite, avec Tap to Pay ou un lecteur
   Shopify. Le stock est commun avec la vente en ligne.
 - **Comptes clients** : les nouveaux comptes Shopify, facultatifs et sans mot de

@@ -20,7 +20,7 @@
     "remove": "Retirer",
     "empty": "Votre panier est vide.",
     "subtotal": "Sous-total",
-    "taxes_shipping": "TVA incluse. Frais de livraison calculés à l'étape suivante.",
+    "taxes_shipping": "TVA non applicable, art. 293 B du CGI. Frais de livraison calculés à l'étape suivante.",
     "quantity_for": "Quantité pour {{ title }}",
     "free_shipping_remaining_html": "Plus que <strong>{{ amount }}</strong> pour la livraison offerte.",
     "free_shipping_reached": "La livraison est offerte.",

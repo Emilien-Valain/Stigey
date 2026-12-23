@@ -36,7 +36,9 @@
         "benefit-2",
         "benefit-3"
       ],
-      "settings": {}
+      "settings": {
+        "product": "serum-cuir-chevelu-test"
+      }
     },
     "story": {
       "type": "image-with-text",

@@ -13,7 +13,7 @@
       <a href="{{ routes.root_url }}" class="button button--primary">{{ 'cart.continue' | t }}</a>
     </div>
   {%- else -%}
-    {%- if threshold > 0 -%}
+    {%- if threshold > 0 and localization.country.iso_code == 'FR' -%}
       <div class="cart__shipping">
         {%- if remaining > 0 -%}
           <p>{{ 'cart.free_shipping_remaining_html' | t: amount: remaining_money }}</p>
