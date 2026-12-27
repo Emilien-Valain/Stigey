@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import ReservationsClient, { type ReservationItem } from "./ReservationsClient";
 
@@ -18,7 +18,7 @@ vi.mock("@/lib/actions/emails-non-delivres-admin", () => ({
   marquerEmailTraite: vi.fn(async () => ({})),
   renvoyerEmailNonDelivre: vi.fn(async () => ({})),
 }));
-import { listerReponsesPrecedentes } from "@/lib/actions/reservations-admin";
+import { annulerReservation, listerReponsesPrecedentes } from "@/lib/actions/reservations-admin";
 import { renvoyerEmailNonDelivre } from "@/lib/actions/emails-non-delivres-admin";
 
 beforeEach(() => replace.mockClear());
@@ -250,6 +250,23 @@ describe("questionnaire dans le détail", () => {
     expect(within(precedentes).getByText(/Diagnostic/)).toBeTruthy();
     expect(within(precedentes).getByText("Oui")).toBeTruthy();
     expect(listerReponsesPrecedentes).toHaveBeenCalledWith("q1");
+  });
+});
+
+describe("annulation", () => {
+  it("le bouton se bloque pendant l'envoi : plusieurs clics, une seule annulation", async () => {
+    let terminer = () => {};
+    vi.mocked(annulerReservation).mockReturnValueOnce(new Promise<void>((r) => (terminer = r)));
+    rendu();
+    await userEvent.click(screen.getAllByRole("button", { name: "Annuler" })[0]);
+    await userEvent.click(screen.getByRole("button", { name: "Confirmer l'annulation" }));
+    const bouton = screen.getByRole<HTMLButtonElement>("button", { name: "Annulation…" });
+    expect(bouton.disabled).toBe(true);
+    await userEvent.click(bouton);
+    expect(annulerReservation).toHaveBeenCalledTimes(1);
+
+    terminer();
+    await waitFor(() => expect(screen.queryByText("Annuler cette réservation ?")).toBeNull());
   });
 });
 

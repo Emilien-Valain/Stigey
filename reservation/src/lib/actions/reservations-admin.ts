@@ -110,11 +110,14 @@ export async function annulerReservation(id: string) {
     .from("reservations")
     .update({ statut: "annulee", ics_sequence: avant.ics_sequence + 1 })
     .eq("id", id)
+    .neq("statut", "annulee")
     .select("id, jour, heure_debut, heure_fin, nom, email, ics_sequence, variante_nom, prestations(nom)")
-    .single();
+    .maybeSingle();
   if (error) throw error;
 
   revalider();
+  // Déjà annulée (double clic, autre onglet) : la cliente a déjà été prévenue.
+  if (!data) return;
 
   await envoyerAnnulation({
     id: data.id,

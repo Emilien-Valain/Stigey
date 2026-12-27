@@ -120,6 +120,8 @@ export default function ReservationsClient({
   const [detailId, setDetailId] = useState<string | null>(null);
   const [reportId, setReportId] = useState<string | null>(null);
   const [cancelId, setCancelId] = useState<string | null>(null);
+  const [annulation, setAnnulation] = useState(false);
+  const [erreurAnnulation, setErreurAnnulation] = useState(false);
   const [nouvelle, setNouvelle] = useState(false);
 
   const histo = tab === "histo";
@@ -204,6 +206,7 @@ export default function ReservationsClient({
     setDetailId(null);
     setReportId(null);
     setCancelId(null);
+    setErreurAnnulation(false);
   }
 
   const libellePeriode =
@@ -786,16 +789,32 @@ export default function ReservationsClient({
               ? " et la cliente reçoit l'information."
               : ". Pas d'email : prévenez-la par téléphone."}
           </p>
+          {erreurAnnulation && (
+            <div className="mt-3 rounded-[10px] bg-brownred/10 px-3.5 py-2.5 text-[12.5px] text-brownred">
+              L&apos;annulation n&apos;a pas pu être enregistrée. Réessayez.
+            </div>
+          )}
           <div className="mt-[22px] flex gap-2.5">
             <button
               type="button"
+              disabled={annulation}
               onClick={async () => {
-                await annulerReservation(cancel.id);
-                fermerTout();
+                setAnnulation(true);
+                setErreurAnnulation(false);
+                try {
+                  await annulerReservation(cancel.id);
+                  fermerTout();
+                } catch {
+                  setErreurAnnulation(true);
+                } finally {
+                  setAnnulation(false);
+                }
               }}
-              className="min-h-[48px] flex-1 rounded-full bg-brownred text-[10.5px] font-bold tracking-[0.14em] text-ivory uppercase"
+              className={`min-h-[48px] flex-1 rounded-full text-[10.5px] font-bold tracking-[0.14em] uppercase ${
+                annulation ? "bg-coffee/15 text-taupe" : "bg-brownred text-ivory"
+              }`}
             >
-              Confirmer l&apos;annulation
+              {annulation ? "Annulation…" : "Confirmer l'annulation"}
             </button>
             <button
               type="button"

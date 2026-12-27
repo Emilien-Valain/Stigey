@@ -30,9 +30,13 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: async () => session }));
 vi.mock("@/lib/notify/reservation-emails", async (original) => ({
   ...(await original<typeof import("@/lib/notify/reservation-emails")>()),
   envoyerReport: vi.fn(async () => {}),
+  envoyerAnnulation: vi.fn(async () => {}),
 }));
 
-const { reporterReservation, listerCreneauxPourReport } = await import("./reservations-admin");
+const { annulerReservation, reporterReservation, listerCreneauxPourReport } = await import(
+  "./reservations-admin"
+);
+const { envoyerAnnulation } = await import("@/lib/notify/reservation-emails");
 
 let pg: Client;
 let categorieId: string;
@@ -133,6 +137,20 @@ function enMinutes(heure: string): number {
   const [h, m] = heure.split(":").map(Number);
   return h * 60 + m;
 }
+
+describe("annulerReservation", () => {
+  it("annulée plusieurs fois (en même temps puis après) : un seul email", async () => {
+    const id = await reserver("2098-07-22", "10:00", "11:00", false);
+    vi.mocked(envoyerAnnulation).mockClear();
+
+    await Promise.all([annulerReservation(id), annulerReservation(id)]);
+    await annulerReservation(id);
+
+    expect(envoyerAnnulation).toHaveBeenCalledTimes(1);
+    const { rows } = await pg.query(`select statut, ics_sequence from reservations where id = $1`, [id]);
+    expect(rows[0]).toEqual({ statut: "annulee", ics_sequence: 1 });
+  });
+});
 
 describe("reporterReservation", () => {
   it("Réservation réglée par carte : garde la durée figée de la carte (90 min)", async () => {
